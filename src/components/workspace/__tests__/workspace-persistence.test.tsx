@@ -8,6 +8,7 @@ import {
   WorkspaceProvider,
 } from "@/components/workspace/workspace-context";
 import type { Settings } from "@/lib/settings/settings";
+import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import type { ConnectionConfig } from "@/lib/workspace/model";
 
 const adminConnection: ConnectionConfig = {
@@ -359,5 +360,38 @@ describe("WorkspaceProvider without onPersist", () => {
     await user.click(screen.getByRole("button", { name: /toggle sidebar/i }));
 
     expect(screen.getByTestId("sidebar-visible")).toHaveTextContent("false");
+  });
+});
+
+describe("WorkspaceProvider empty-state defaults (TC-006, TC-007)", () => {
+  // AC-005, TC-006 - behavior: persisted sidebarHidden=true overrides default in empty state
+  it("should hide the sidebar in empty state when persisted settings have sidebarHidden true", () => {
+    render(
+      <WorkspaceProvider
+        tree={[]}
+        initialSidebarHidden={DEFAULT_SETTINGS.sidebarHidden || true}
+        initialConsoleHidden={DEFAULT_SETTINGS.consoleHidden}
+      >
+        <WorkspaceProbe />
+      </WorkspaceProvider>,
+    );
+
+    expect(screen.getByTestId("sidebar-visible")).toHaveTextContent("false");
+  });
+
+  // AC-005, TC-007 - behavior: persisted sidebarHidden=false + consoleHidden=false shows both
+  it("should show both sidebar and console in empty state when persisted settings have both false", () => {
+    render(
+      <WorkspaceProvider
+        tree={[]}
+        initialSidebarHidden={false}
+        initialConsoleHidden={false}
+      >
+        <WorkspaceProbe />
+      </WorkspaceProvider>,
+    );
+
+    expect(screen.getByTestId("sidebar-visible")).toHaveTextContent("true");
+    expect(screen.getByTestId("console-visible")).toHaveTextContent("true");
   });
 });

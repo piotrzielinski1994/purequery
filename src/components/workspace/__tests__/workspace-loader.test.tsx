@@ -145,6 +145,18 @@ describe("WorkspaceLoader loaded workspace (TC-004)", () => {
 });
 
 describe("WorkspaceLoader empty state (TC-014)", () => {
+  // AC-001, AC-002, TC-001 - behavior: empty state shows sidebar and console by default
+  it("should render sidebar and console visible if no workspacePath is set", async () => {
+    renderLoader({ workspacePath: undefined });
+
+    expect(
+      await screen.findByRole("tree", { name: /navigator/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: /console/i }),
+    ).toBeInTheDocument();
+  });
+
   // AC-001 - behavior: no workspacePath renders an Open workspace folder prompt, no tree
   it("should render an Open workspace folder prompt and no tree if no workspacePath is set", async () => {
     renderLoader({ workspacePath: undefined });

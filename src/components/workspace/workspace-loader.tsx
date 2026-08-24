@@ -137,7 +137,23 @@ export function WorkspaceLoader({
   }
 
   if (state.status === "empty") {
-    return <EmptyWorkspace onOpenWorkspace={openWorkspace} />;
+    return (
+      <WorkspaceProvider
+        tree={[]}
+        initialSidebarHidden={settings.sidebarHidden}
+        initialConsoleHidden={settings.consoleHidden}
+        initialSplitOrientation={settings.splitOrientation}
+        initialLayouts={settings.layouts}
+        initialExpandedIds={settings.expandedIds}
+        initialOpenTabIds={settings.openTabIds}
+        initialActiveTabId={settings.activeTabId ?? undefined}
+        onPersist={persistChrome}
+        onTreeChange={() => {}}
+        onOpenWorkspace={openWorkspace}
+      >
+        <WorkspaceLayout />
+      </WorkspaceProvider>
+    );
   }
 
   return (
@@ -157,27 +173,9 @@ export function WorkspaceLoader({
       onTreeChange={(tree) =>
         fs.writeWorkspace(workspacePath ?? "", serialize(tree, WORKSPACE_NAME))
       }
+      onOpenWorkspace={openWorkspace}
     >
-      <WorkspaceLayout onOpenWorkspace={openWorkspace} />
+      <WorkspaceLayout />
     </WorkspaceProvider>
-  );
-}
-
-function EmptyWorkspace({ onOpenWorkspace }: { onOpenWorkspace: () => void }) {
-  return (
-    <div className="flex h-full w-full items-center justify-center">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <p className="text-sm text-muted-foreground">
-          No workspace folder open.
-        </p>
-        <button
-          type="button"
-          onClick={onOpenWorkspace}
-          className="border border-border px-3 py-1.5 text-sm hover:bg-accent"
-        >
-          Open workspace folder...
-        </button>
-      </div>
-    </div>
   );
 }

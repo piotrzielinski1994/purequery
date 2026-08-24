@@ -8,12 +8,25 @@ import {
 } from "@/components/workspace/workspace-context";
 
 function ActiveCard() {
-  const { activeNode } = useWorkspace();
+  const { activeNode, onOpenWorkspace } = useWorkspace();
 
   if (!activeNode) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        No tab open
+      <div className="flex h-full w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p className="text-sm text-muted-foreground">
+            No workspace folder open.
+          </p>
+          {onOpenWorkspace && (
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="border border-border px-3 py-1.5 text-sm hover:bg-accent"
+            >
+              Open workspace folder...
+            </button>
+          )}
+        </div>
       </div>
     );
   }
