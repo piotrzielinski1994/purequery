@@ -249,6 +249,8 @@ type WorkspaceContextValue = {
   discardAllPendingEdits: () => void;
   addHistoryEntry: (entry: HistoryEntry) => void;
   clearHistory: () => void;
+  // Called when the user wants to open a workspace folder (empty state button or palette command).
+  onOpenWorkspace?: () => void;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -880,6 +882,8 @@ type WorkspaceProviderProps = {
     >,
   ) => void;
   onTreeChange?: (tree: TreeNode[]) => void;
+  // Called when the user wants to open a workspace folder (empty state button or palette command).
+  onOpenWorkspace?: () => void;
 };
 
 export function WorkspaceProvider({
@@ -901,6 +905,7 @@ export function WorkspaceProvider({
   initialLayouts = {},
   onPersist,
   onTreeChange,
+  onOpenWorkspace,
 }: WorkspaceProviderProps) {
   const [tree, setTree] = useState(initialTree);
   const nodesById = useMemo(() => indexNodes(tree), [tree]);
@@ -1538,6 +1543,7 @@ export function WorkspaceProvider({
       saveLayout,
       registerPanelGroup,
       getPanelGroup,
+      onOpenWorkspace,
     };
   }, [
     layoutsSeed,
@@ -1585,6 +1591,7 @@ export function WorkspaceProvider({
     discardAllPendingEdits,
     addHistoryEntry,
     clearHistory,
+    onOpenWorkspace,
   ]);
 
   // Split-out chrome value: rebuilds ONLY when a visibility bool flips (functional-setter toggles

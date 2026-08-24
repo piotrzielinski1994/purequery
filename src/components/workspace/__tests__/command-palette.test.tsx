@@ -437,6 +437,21 @@ describe("WorkspaceLayout command palette", () => {
     expect(screen.queryByText(/toggle split layout/i)).not.toBeInTheDocument();
   });
 
+  // AC-003, TC-003 - behavior: palette opens from empty workspace state
+  it("should open the palette and list non-tab-dependent commands if no workspace is loaded", () => {
+    render(
+      <WorkspaceProvider tree={[]}>
+        <WorkspaceLayout />
+      </WorkspaceProvider>,
+    );
+
+    openPalette();
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Open workspace folder")).toBeInTheDocument();
+    expect(screen.getByText("Toggle sidebar")).toBeInTheDocument();
+  });
+
   // behavior (selecting the toggle flips the SQL split from columns to rows)
   it("should flip the SQL split orientation when the toggle command is selected", async () => {
     const user = userEvent.setup();
