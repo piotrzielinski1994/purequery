@@ -15,4 +15,4 @@ description = "Stop + remove the test stack and its volumes (re-seeds on next st
 run = "docker compose -f test-stack/docker-compose.yml down --volumes --remove-orphans"
 
 [tools]
-node = "24"
+node = "26"
