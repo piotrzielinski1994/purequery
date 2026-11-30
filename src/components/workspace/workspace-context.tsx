@@ -999,22 +999,28 @@ export function WorkspaceProvider({
   // use functional setters only, so they have no reactive deps - pinning their identity with
   // useCallback([]) keeps commitEdit (and thus the grid's props) stable across unrelated context
   // rebuilds (e.g. a sidebar/console toggle), so the 200-row grid render is skipped, not repeated.
-  const upsertPendingEdit = useCallback(
-    (edit: PendingMutation) =>
-      setPendingEdits((current) =>
-        current.some((existing) => existing.id === edit.id)
-          ? current.map((existing) =>
-              existing.id === edit.id ? edit : existing,
-            )
-          : [...current, edit],
-      ),
-    [],
-  );
-  const discardPendingEdit = useCallback(
-    (id: string) =>
-      setPendingEdits((current) => current.filter((edit) => edit.id !== id)),
-    [],
-  );
+  const pendingEditsRef = useRef(pendingEdits);
+  useEffect(() => {
+    pendingEditsRef.current = pendingEdits;
+  }, [pendingEdits]);
+  const upsertPendingEdit = useCallback((edit: PendingMutation) => {
+    const message = `table: stage kind=${edit.kind} table_id=${edit.tableId} edit_id=${edit.id}`;
+    if (pendingEditsRef.current.some((existing) => existing.id === edit.id)) {
+      log.debug(message);
+    } else {
+      log.info(message);
+      pendingEditsRef.current = [...pendingEditsRef.current, edit];
+    }
+    setPendingEdits((current) =>
+      current.some((existing) => existing.id === edit.id)
+        ? current.map((existing) => (existing.id === edit.id ? edit : existing))
+        : [...current, edit],
+    );
+  }, []);
+  const discardPendingEdit = useCallback((id: string) => {
+    log.debug(`table: discard edit_id=${id}`);
+    setPendingEdits((current) => current.filter((edit) => edit.id !== id));
+  }, []);
   const discardPendingEditsForTable = useCallback(
     (tableId: string) =>
       setPendingEdits((current) =>
@@ -1022,7 +1028,10 @@ export function WorkspaceProvider({
       ),
     [],
   );
-  const discardAllPendingEdits = useCallback(() => setPendingEdits([]), []);
+  const discardAllPendingEdits = useCallback(() => {
+    log.info(`table: discard count=${pendingEditsRef.current.length}`);
+    setPendingEdits([]);
+  }, []);
   const setSqlBuffer = useCallback(
     (key: string, sql: string) =>
       setSqlBuffers((current) => new Map(current).set(key, sql)),

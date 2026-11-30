@@ -50,7 +50,7 @@ import {
   useWorkspace,
 } from "@/components/workspace/workspace-context";
 import type { ExportFormat } from "@/lib/export-file";
-import { log } from "@/lib/logging/log";
+import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -301,7 +301,8 @@ function TableView({
   }>({ rows, selection: EMPTY_SELECTION });
   const selection = stamped.rows === rows ? stamped.selection : EMPTY_SELECTION;
   const handleSelectRow = useCallback(
-    (index: number, mode: RowSelectMode) =>
+    (index: number, mode: RowSelectMode) => {
+      log.debug(`table: select row=${index} mode=${mode}`);
       setStamped((current) => ({
         rows,
         selection: nextRowSelection(
@@ -309,7 +310,8 @@ function TableView({
           index,
           mode,
         ),
-      })),
+      }));
+    },
     [rows, EMPTY_SELECTION],
   );
 
@@ -383,6 +385,7 @@ function TableView({
       const selectedRows = rowIndices
         .map((index) => rows[index])
         .filter((row): row is Cell[] => row !== undefined);
+      log.info(`table: export format=${format} rows=${selectedRows.length}`);
       exportRowsToFile(columns, selectedRows, format, exportBase ?? "results");
     },
     [columns, rows, exportBase],
@@ -658,7 +661,12 @@ function LiveTable({
   });
 
   const cycleSort = useCallback(
-    (column: string) =>
+    (column: string) => {
+      const direction =
+        sort?.column !== column ? "asc" : sort.descending ? "none" : "desc";
+      log.info(
+        `table: sort table_id=${tableId} column=${column} direction=${direction}`,
+      );
       setSort((current) => {
         if (!current || current.column !== column) {
           return { column, descending: false };
@@ -667,8 +675,9 @@ function LiveTable({
           return { column, descending: true };
         }
         return null;
-      }),
-    [],
+      });
+    },
+    [sort, tableId],
   );
 
   const tableEdits = useMemo(
@@ -807,6 +816,7 @@ function LiveTable({
       });
       const targetId = fkTargetTableId(connectionId, fk);
       if (!nodesById.has(targetId)) {
+        log.error(`nav: follow fk failed table_id=${targetId}: not loaded`);
         toast.error(`Table '${fk.referencedTable}' is not loaded`);
         return;
       }
@@ -915,6 +925,7 @@ function LiveTable({
   );
   const stageMockInserts = useCallback(
     (generated: Record<string, string | null>[]) => {
+      log.info(`mock: insert table_id=${tableId} rows=${generated.length}`);
       generated.forEach((values) => {
         const draftId = crypto.randomUUID();
         upsertPendingEdit({
@@ -1089,9 +1100,11 @@ function LiveTable({
         message: result.error,
         at: new Date().toLocaleTimeString(),
       });
+      logError(`table: save failed table_id=${tableId}`, result.error);
       toast.error(result.error);
       return;
     }
+    log.info(`table: save table_id=${tableId} count=${tableEdits.length}`);
     discardPendingEditsForTable(tableId);
     // Manual-commit (F12): record the applied statements ONLY after apply succeeded, so the Commit
     // modal lists exactly what COMMIT will persist (a failed apply returns above and appends nothing).
@@ -1367,7 +1380,12 @@ function LiveTable({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => fetchNextPage()}
+            onClick={() => {
+              log.debug(
+                `table: fetch page table_id=${tableId} offset=${savedRowCount}`,
+              );
+              fetchNextPage();
+            }}
             disabled={isFetchingNextPage}
             className="h-full rounded-none border-0 border-l border-l-border px-3"
           >
@@ -1394,7 +1412,12 @@ function LiveTable({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => discardPendingEditsForTable(tableId)}
+            onClick={() => {
+              log.info(
+                `table: discard table_id=${tableId} count=${tableEdits.length}`,
+              );
+              discardPendingEditsForTable(tableId);
+            }}
             disabled={isSaving}
           >
             Discard
@@ -1474,6 +1497,9 @@ export function TableCard() {
   }
   const setAppliedFilter = (next: string) => {
     if (tableId) {
+      log.info(
+        `table: filter ${next.trim() ? "set" : "clear"} table_id=${tableId}`,
+      );
       setTableFilter(tableId, next);
     }
   };
@@ -1490,6 +1516,7 @@ export function TableCard() {
       null,
     ).validateFilter(filterText);
     if (filterError) {
+      log.warn(`table: filter invalid table_id=${tableId}: ${filterError}`);
       toast.error(filterError);
       return;
     }
@@ -1501,6 +1528,7 @@ export function TableCard() {
   };
   const confirmDiscardAndFilter = () => {
     if (tableId) {
+      log.info(`table: discard table_id=${tableId}`);
       discardPendingEditsForTable(tableId);
     }
     setAppliedFilter(filterText);
