@@ -109,7 +109,12 @@ const connectedTree: TreeNode[] = [
 ];
 
 function column(name: string): TableColumn {
-  return { name, dataType: "text", nullable: true, isPrimaryKey: name === "id" };
+  return {
+    name,
+    dataType: "text",
+    nullable: true,
+    isPrimaryKey: name === "id",
+  };
 }
 
 function rowsResult(rows: (string | null)[][]): TableRows {
@@ -157,7 +162,10 @@ async function editCell(
   await user.keyboard("{Enter}");
 }
 
-async function deleteRow(user: ReturnType<typeof userEvent.setup>, text: string) {
+async function deleteRow(
+  user: ReturnType<typeof userEvent.setup>,
+  text: string,
+) {
   fireEvent.contextMenu(rowFor(text));
   await user.click(await screen.findByRole("menuitem", { name: /^delete/i }));
 }
@@ -202,7 +210,9 @@ describe("table action logging", () => {
       ).toHaveLength(1),
     );
     expect(linesMatching(/^table: stage kind=cell\b/, "info")).toHaveLength(2);
-    expect(linesMatching(/^table: stage kind=delete\b/, "info")).toHaveLength(1);
+    expect(linesMatching(/^table: stage kind=delete\b/, "info")).toHaveLength(
+      1,
+    );
     expect(
       logLines().filter(
         (line) =>
@@ -249,9 +259,13 @@ describe("table action logging", () => {
     }
     await user.keyboard("{/Meta}");
 
-    expect(linesMatching(/^table: select\b/, "debug").length).toBeGreaterThan(0);
+    expect(linesMatching(/^table: select\b/, "debug").length).toBeGreaterThan(
+      0,
+    );
     expect(
-      logLines().filter((line) => line.level !== "debug" && line.level !== "trace"),
+      logLines().filter(
+        (line) => line.level !== "debug" && line.level !== "trace",
+      ),
     ).toEqual([]);
   });
 });

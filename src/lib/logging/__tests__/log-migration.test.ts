@@ -22,7 +22,10 @@ function collectModules(dir: string, acc: string[] = []): string[] {
       }
       continue;
     }
-    if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) {
+    if (
+      /\.(ts|tsx)$/.test(entry.name) &&
+      !/\.test\.(ts|tsx)$/.test(entry.name)
+    ) {
       acc.push(full);
     }
   }

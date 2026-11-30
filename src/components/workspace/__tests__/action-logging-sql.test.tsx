@@ -196,12 +196,17 @@ describe("SQL action logging", () => {
 
     await waitFor(() =>
       expect(
-        linesMatching(new RegExp(`^sql: run\\b.*database_id=${DB_ID}\\b.*\\bstatements=3\\b`)),
+        linesMatching(
+          new RegExp(
+            `^sql: run\\b.*database_id=${DB_ID}\\b.*\\bstatements=3\\b`,
+          ),
+        ),
       ).toHaveLength(1),
     );
     expect(
       logLines().filter(
-        (line) => /SELECT/i.test(line.message) || line.message.includes("pii@x.com"),
+        (line) =>
+          /SELECT/i.test(line.message) || line.message.includes("pii@x.com"),
       ),
     ).toEqual([]);
   });
@@ -218,7 +223,10 @@ describe("SQL action logging", () => {
 
     await waitFor(() =>
       expect(
-        linesMatching(new RegExp(`^sql: cancel database_id=${DB_ID}\\b`), "info"),
+        linesMatching(
+          new RegExp(`^sql: cancel database_id=${DB_ID}\\b`),
+          "info",
+        ),
       ).toHaveLength(1),
     );
   });

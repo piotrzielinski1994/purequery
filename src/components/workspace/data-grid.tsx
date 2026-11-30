@@ -31,6 +31,7 @@ import {
   exportFileName,
   exportFilters,
 } from "@/lib/export-file";
+import { log } from "@/lib/logging/log";
 import type { ShortcutOverrides } from "@/lib/shortcuts/registry";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import {
@@ -38,7 +39,6 @@ import {
   isForeignKeyNavigable,
   navigableForeignKeys,
 } from "@/lib/workspace/foreign-key-nav";
-import { log } from "@/lib/logging/log";
 import { findMatches } from "@/lib/workspace/grid-find";
 import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type { ForeignKey, Sort, TableColumn } from "@/lib/workspace/model";

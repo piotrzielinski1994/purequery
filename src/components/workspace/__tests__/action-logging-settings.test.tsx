@@ -95,11 +95,18 @@ describe("settings and layout action logging", () => {
     await user.click(screen.getByRole("button", { name: "toggle console" }));
 
     await waitFor(() =>
-      expect(linesMatching(/^layout: console visible=false\b/, "info")).toHaveLength(1),
+      expect(
+        linesMatching(/^layout: console visible=false\b/, "info"),
+      ).toHaveLength(1),
     );
-    expect(linesMatching(/^settings: theme mode=dark\b/, "info")).toHaveLength(1);
+    expect(linesMatching(/^settings: theme mode=dark\b/, "info")).toHaveLength(
+      1,
+    );
     expect(
-      linesMatching(/^shortcuts: rebind action=run-query combo=Mod\+R\b/i, "info"),
+      linesMatching(
+        /^shortcuts: rebind action=run-query combo=Mod\+R\b/i,
+        "info",
+      ),
     ).toHaveLength(1);
     expect(
       linesMatching(

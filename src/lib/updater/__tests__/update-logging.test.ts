@@ -24,7 +24,9 @@ describe("withUpdateLogging", () => {
       Promise.reject(new Error("signature mismatch")),
     );
     const deps: UpdateControllerDeps = {
-      check: vi.fn(() => Promise.resolve({ version: "1.2.3", downloadAndInstall })),
+      check: vi.fn(() =>
+        Promise.resolve({ version: "1.2.3", downloadAndInstall }),
+      ),
       relaunch: vi.fn(() => Promise.resolve()),
     };
 
@@ -37,7 +39,9 @@ describe("withUpdateLogging", () => {
     );
 
     expect(linesMatching(/^update: check\b/, "info")).toHaveLength(1);
-    expect(linesMatching(/^update: available version=1\.2\.3\b/, "info")).toHaveLength(1);
+    expect(
+      linesMatching(/^update: available version=1\.2\.3\b/, "info"),
+    ).toHaveLength(1);
     const errors = linesMatching(/^update: .*signature mismatch/, "error");
     expect(errors).toHaveLength(1);
     const messages = logLines().map((line) => line.message);

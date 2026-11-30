@@ -15,11 +15,7 @@ import type {
   QueryResult,
   TreeNode,
 } from "@/lib/workspace/model";
-import {
-  clearLogLines,
-  linesMatching,
-  logLines,
-} from "@/test/log-capture";
+import { clearLogLines, linesMatching, logLines } from "@/test/log-capture";
 import { QueryWrapper } from "@/test/query-wrapper";
 
 vi.mock("@/lib/tauri", () => ({

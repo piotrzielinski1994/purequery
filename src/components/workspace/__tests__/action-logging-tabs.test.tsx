@@ -98,7 +98,12 @@ const pgTree: TreeNode[] = [
 ];
 
 function column(name: string): TableColumn {
-  return { name, dataType: "text", nullable: true, isPrimaryKey: name === "id" };
+  return {
+    name,
+    dataType: "text",
+    nullable: true,
+    isPrimaryKey: name === "id",
+  };
 }
 
 const ordersRows: TableRows = {
@@ -143,7 +148,10 @@ function renderApp() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider tree={pgTree} initialConnections={[["db-ppp", pgConfig]]}>
+      <WorkspaceProvider
+        tree={pgTree}
+        initialConnections={[["db-ppp", pgConfig]]}
+      >
         <NavProbe />
         <ContentHeader />
         <TableCard />
@@ -172,13 +180,16 @@ describe("tab and navigation logging", () => {
     renderApp();
 
     await user.click(screen.getByRole("button", { name: "open orders" }));
-    const header = await screen.findByRole("columnheader", { name: "customer_id" });
+    const header = await screen.findByRole("columnheader", {
+      name: "customer_id",
+    });
     await waitFor(() => expect(header).toHaveTextContent("FK"));
 
     fireEvent.contextMenu(screen.getByText("42").closest("tr") as HTMLElement);
     await user.click(
-      screen.queryByRole("menuitem", { name: "Go to customers (customer_id=42)" }) ??
-        screen.getByText("Go to customers (customer_id=42)"),
+      screen.queryByRole("menuitem", {
+        name: "Go to customers (customer_id=42)",
+      }) ?? screen.getByText("Go to customers (customer_id=42)"),
     );
     await waitFor(() =>
       expect(screen.getByTestId("active-tab")).toHaveTextContent(CUSTOMERS_ID),
