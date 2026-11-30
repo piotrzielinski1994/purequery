@@ -18,6 +18,7 @@ import { createInMemorySettingsStore } from "@/lib/settings/in-memory-store";
 import { SettingsProvider } from "@/lib/settings/settings-context";
 import { createTauriSettingsStore } from "@/lib/settings/tauri-store";
 import { ThemeProvider } from "@/lib/theme/theme-context";
+import { withUpdateLogging } from "@/lib/updater/update-logging";
 import { createSonnerUpdateToastSink } from "@/lib/updater/update-toast-sink";
 import { createWindowController } from "@/lib/window/window-controller";
 import { WindowFullscreenSync } from "@/lib/window/window-fullscreen-sync";
@@ -34,7 +35,7 @@ function createWindowControllerForEnv() {
 // no @tauri-apps dep; the dev-browser and jsdom (both non-Tauri) get the noop.
 function createUpdateControllerForEnv() {
   return isTauri()
-    ? createUpdateController({ check, relaunch })
+    ? createUpdateController(withUpdateLogging({ check, relaunch }))
     : createNoopUpdateController();
 }
 

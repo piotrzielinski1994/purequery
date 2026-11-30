@@ -1357,14 +1357,26 @@ export function WorkspaceProvider({
       renamingNodeId,
       beginRename: (id) => setRenamingNodeId(id),
       cancelRename: () => setRenamingNodeId(null),
-      setDatabaseAccent: (id, color) =>
-        setTree((current) => setAccentColor(current, id, color)),
-      setDatabaseReadOnly: (id, readOnly) =>
-        setTree((current) => setReadOnly(current, id, readOnly)),
-      setDatabaseDefaultSchema: (id, defaultSchema) =>
-        setTree((current) => setDefaultSchema(current, id, defaultSchema)),
-      setDatabaseManualCommit: (id, manualCommit) =>
-        setTree((current) => setManualCommit(current, id, manualCommit)),
+      setDatabaseAccent: (id, color) => {
+        log.info(`settings: accent database_id=${id} value=${color ?? "none"}`);
+        setTree((current) => setAccentColor(current, id, color));
+      },
+      setDatabaseReadOnly: (id, readOnly) => {
+        log.info(`settings: read_only database_id=${id} value=${readOnly}`);
+        setTree((current) => setReadOnly(current, id, readOnly));
+      },
+      setDatabaseDefaultSchema: (id, defaultSchema) => {
+        log.info(
+          `settings: default_schema database_id=${id} value=${defaultSchema ?? "all"}`,
+        );
+        setTree((current) => setDefaultSchema(current, id, defaultSchema));
+      },
+      setDatabaseManualCommit: (id, manualCommit) => {
+        log.info(
+          `settings: manual_commit database_id=${id} value=${manualCommit}`,
+        );
+        setTree((current) => setManualCommit(current, id, manualCommit));
+      },
       setDatabaseVariables: (id, variables) => {
         const node = nodesById.get(id);
         const previous = node?.kind === "database" ? node.variables.length : 0;
