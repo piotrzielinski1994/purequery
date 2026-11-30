@@ -1365,8 +1365,17 @@ export function WorkspaceProvider({
         setTree((current) => setDefaultSchema(current, id, defaultSchema)),
       setDatabaseManualCommit: (id, manualCommit) =>
         setTree((current) => setManualCommit(current, id, manualCommit)),
-      setDatabaseVariables: (id, variables) =>
-        setTree((current) => setVariables(current, id, variables)),
+      setDatabaseVariables: (id, variables) => {
+        const node = nodesById.get(id);
+        const previous = node?.kind === "database" ? node.variables.length : 0;
+        const message = `variables: edit database_id=${id} count=${variables.length}`;
+        if (previous === variables.length) {
+          log.debug(message);
+        } else {
+          log.info(message);
+        }
+        setTree((current) => setVariables(current, id, variables));
+      },
       saveScript: (databaseId, name, sql) => {
         const trimmed = name.trim();
         const node = nodesById.get(databaseId);

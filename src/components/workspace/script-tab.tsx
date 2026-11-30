@@ -13,6 +13,7 @@ import { JsEditor } from "@/components/workspace/js-editor";
 import { SaveScriptDialog } from "@/components/workspace/save-script-dialog";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { log, logError } from "@/lib/logging/log";
 import { isWriteSql } from "@/lib/script/dispatch";
 import { type GridReturn, parseGridReturn } from "@/lib/script/result";
 import {
@@ -221,6 +222,7 @@ function ScriptPane({
         if (method === "query") {
           const sql = String(args[0] ?? "");
           if (isWriteSql(sql)) {
+            log.warn(`script: run blocked write database_id=${connectionId}`);
             appendConsoleLine(
               "[error] read-only script cannot write to the database",
             );
@@ -273,6 +275,7 @@ function ScriptPane({
   const canRun = isConnected && status.kind !== "running";
 
   const cancel = () => {
+    log.info(`script: cancel database_id=${node.id}`);
     runner.terminate();
     clearWarnTimer();
     setStatus({ kind: "cancelled" });
@@ -290,6 +293,7 @@ function ScriptPane({
         )
       : "";
     const source = selected.trim().length > 0 ? selected : code;
+    log.info(`script: run start database_id=${node.id} engine=${engine}`);
     setGrid(null);
     setStatus({ kind: "running" });
     appendConsoleLine(
@@ -321,10 +325,14 @@ function ScriptPane({
             "[error] return value is not a valid { header, rows } grid - no grid rendered",
           );
         }
+        log.info(
+          `script: run done database_id=${node.id} grid=${parsed !== null}`,
+        );
         setGrid(parsed);
         setStatus({ kind: "done" });
       },
       onError: (message) => {
+        logError(`script: run failed database_id=${node.id}`, message);
         clearWarnTimer();
         appendConsoleLine(`[error] ${message}`);
         setStatus({ kind: "error", message });
@@ -353,6 +361,7 @@ function ScriptPane({
       return;
     }
     updateJsScript(node.id, activeScript, currentCode());
+    log.info(`script: save database_id=${node.id}`);
     toast.success(`Saved script "${activeScript}"`);
   };
   const confirmName = (name: string) => {
@@ -368,9 +377,11 @@ function ScriptPane({
     }
     clearJsBuffer(`${node.id}::${previousName}`);
     setActiveJsScript(node.id, trimmed);
+    log.info(`script: save database_id=${node.id}`);
     toast.success(`Saved script "${trimmed}"`);
   };
   const removeScript = (name: string) => {
+    log.info(`script: delete database_id=${node.id}`);
     deleteJsScript(node.id, name);
     clearJsBuffer(`${node.id}::${name}`);
     if (activeScript === name) {

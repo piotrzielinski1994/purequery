@@ -17,6 +17,7 @@ import { SqlEditor, selectedOrAllSql } from "@/components/workspace/sql-editor";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import type { ExportFormat } from "@/lib/export-file";
+import { log, logError } from "@/lib/logging/log";
 import { isWriteMongo, isWriteSql } from "@/lib/script/dispatch";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
@@ -428,6 +429,9 @@ function SqlPane({
         : executeSql(connectionId, query, requestId);
     },
     onSuccess: (outcomes, query) => {
+      log.info(
+        `sql: run done database_id=${node.id} statements=${outcomes.length}`,
+      );
       // One History entry per statement so each is individually visible, each logging its OWN
       // statement text (not the whole buffer). The single-statement case logs one entry as before.
       outcomes.forEach((outcome, index) => {
@@ -460,6 +464,7 @@ function SqlPane({
       if (isCancelled(error)) {
         return;
       }
+      logError(`sql: run failed database_id=${node.id}`, errorMessage(error));
       addHistoryEntry({
         id: `err-${query}`,
         sql: query,
@@ -483,6 +488,9 @@ function SqlPane({
     // warning toast naming the missing names + a History error line - same UX as the read-only block.
     const substitution = substituteVariables(raw, variables);
     if (!substitution.ok) {
+      log.warn(
+        `sql: run blocked missing_vars=${substitution.missing.length} database_id=${node.id}`,
+      );
       toast.warning(
         `Undefined variable(s): ${substitution.missing.join(", ")}`,
         { duration: Infinity },
@@ -505,6 +513,7 @@ function SqlPane({
     const isWrite =
       engine === "mongodb" ? isWriteMongo(effective) : isWriteSql(effective);
     if (node.readOnly && isWrite) {
+      log.warn(`sql: run blocked read_only database_id=${node.id}`);
       toast.warning("Database is read-only - write blocked", {
         duration: Infinity,
       });
@@ -527,6 +536,7 @@ function SqlPane({
       try {
         await beginTransaction(connectionId);
       } catch (error) {
+        logError(`sql: run failed database_id=${node.id}`, error);
         toast.error(error instanceof Error ? error.message : String(error));
         return;
       }
@@ -534,10 +544,12 @@ function SqlPane({
       // Commit modal never lists a failed/retried attempt. Here we just surface the toolbar.
       queryClient.invalidateQueries({ queryKey: ["tx-state", connectionId] });
     }
+    log.info(`sql: run database_id=${node.id} engine=${engine}`);
     run.mutate(effective);
   };
   const cancel = () => {
     if (requestIdRef.current) {
+      log.info(`sql: cancel database_id=${node.id}`);
       void cancelQuery(requestIdRef.current);
     }
   };
@@ -571,6 +583,7 @@ function SqlPane({
       return;
     }
     updateScript(node.id, activeScript, currentSql());
+    log.info(`sql: save script database_id=${node.id}`);
     toast.success(`Saved script "${activeScript}"`);
   };
   // The dialog confirm: name the active `untitled` document, persisting its current sql under the
@@ -590,9 +603,11 @@ function SqlPane({
     // "+" reusing that name opens blank instead of inheriting this document's text.
     clearSqlBuffer(`${node.id}::${previousName}`);
     setActiveScript(node.id, trimmed);
+    log.info(`sql: save script database_id=${node.id}`);
     toast.success(`Saved script "${trimmed}"`);
   };
   const removeScript = (name: string) => {
+    log.info(`sql: delete script database_id=${node.id}`);
     deleteScript(node.id, name);
     // Drop the deleted script's draft so a new document reusing the name doesn't inherit it.
     clearSqlBuffer(`${node.id}::${name}`);
