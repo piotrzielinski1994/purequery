@@ -2,6 +2,22 @@
 
 Briefing for Claude Code. Read [README.md](README.md) first - setup, commands, repo layout. This file lists conventions and the non-obvious bits not visible from reading individual files.
 
+## Shell: this is a Windows checkout
+
+Check where the repo lives before running anything. A path under `/mnt/c/...` (plus `$OS_TYPE=windows`) means the toolchain - Node, npm, cargo, tauri - is the Windows one. Run every command through PowerShell, never WSL bash:
+
+```bash
+powershell.exe -NoProfile -Command "$env:PATH='C:\Users\pzielinski\AppData\Local\mise\shims;'+$env:PATH; cd C:\Users\pzielinski\projects\private\purestack\purequery; npm run tauri:fast"
+```
+
+Node, npm and cargo come from mise on Windows - a bare `powershell.exe` has no PATH entry for them, hence the prepend. `purequery` has no `tauri:fast` script yet - use `npx tauri build --no-bundle` there.
+
+A build started from WSL produces a Linux binary (`src-tauri/target/release/purequery`, own settings dir under `~/.local/share/...`) - a different app the user does not run, so it never verifies their UI.
+
+## Rebuild after every change
+
+After any code change, run the build with the PowerShell command above, so the user can launch the real `.exe`. Do not call the work done before the build passes.
+
 ## Communication
 
 - Keep replies short and to the point. No filler, no pleasantries, no recap of what the user just said.
