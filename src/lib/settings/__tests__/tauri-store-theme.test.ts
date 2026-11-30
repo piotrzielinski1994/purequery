@@ -47,13 +47,14 @@ vi.mock("@tauri-apps/plugin-store", () => ({
   },
 }));
 
-// The adapter also logs failures through the file logger - keep it inert.
-vi.mock("@/lib/logging/tauri-log-sink", () => ({
-  logMessage: vi.fn(),
-}));
+// The adapter logs persist failures through the application-log facade - capture what it writes.
+vi.mock("@/lib/logging/log", async () =>
+  (await import("@/test/log-capture")).createLogModuleMock(),
+);
 
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings/settings";
 import { createTauriSettingsStore } from "@/lib/settings/tauri-store";
+import { clearLogLines, logLines } from "@/test/log-capture";
 
 const SETTINGS_FILE = "settings.json";
 const THEME_FILE = "theme.json";
@@ -81,6 +82,25 @@ const seededColors: Settings["theme"]["colors"] = {
 
 beforeEach(() => {
   stores.clear();
+  clearLogLines();
+});
+
+describe("createTauriSettingsStore persist failure logging", () => {
+  // AC-007, TC-008 - behavior: a failed store write is logged through the facade with the SAME
+  // level and message text the old logMessage bridge wrote.
+  it("should write the same warn line through the log facade if a store write fails", async () => {
+    const store = createTauriSettingsStore();
+    settingsStore().set.mockImplementationOnce(() =>
+      Promise.reject(new Error("disk full")),
+    );
+
+    await store.save(DEFAULT_SETTINGS);
+
+    expect(logLines()).toContainEqual({
+      level: "warn",
+      message: "Failed to persist settings: Error: disk full",
+    });
+  });
 });
 
 describe("createTauriSettingsStore theme split (save)", () => {
