@@ -1208,6 +1208,7 @@ export function WorkspaceProvider({
     // removed database (or a database inside a removed folder) had open, and forget its connection.
     // The single-row delete and the bulk multi-select delete both flow through here.
     const removeNodes = (ids: string[]) => {
+      log.info(`tree: delete count=${ids.length}`);
       const removedDbIds = ids.flatMap((id) => {
         const node = findNode(tree, id);
         return node ? databaseIdsIn(node) : [id];
@@ -1255,8 +1256,12 @@ export function WorkspaceProvider({
       databaseIdByTableId,
       activeNode:
         activeTabId !== null ? (nodesById.get(activeTabId) ?? null) : null,
-      toggleExpand: (id) =>
-        setExpandedIds((current) => toggleInSet(current, id)),
+      toggleExpand: (id) => {
+        log.debug(
+          `tree: ${expandedIds.has(id) ? "collapse" : "expand"} node_id=${id}`,
+        );
+        setExpandedIds((current) => toggleInSet(current, id));
+      },
       openNode,
       setActiveTab: setActiveTabId,
       closeTab,
@@ -1276,6 +1281,9 @@ export function WorkspaceProvider({
       newTab: () => log.info("tab: new"),
       addDatabase: (parentId) => {
         const id = crypto.randomUUID();
+        log.info(
+          `tree: add database database_id=${id} parent_id=${parentId ?? "root"}`,
+        );
         setTree((current) =>
           parentId
             ? insertNode(
@@ -1296,14 +1304,15 @@ export function WorkspaceProvider({
         setActiveTabId(id);
         setActiveDatabaseTab("settings");
       },
-      addFolder: (name) =>
-        setTree((current) => [
-          ...current,
-          newFolderNode(crypto.randomUUID(), name),
-        ]),
+      addFolder: (name) => {
+        const id = crypto.randomUUID();
+        log.info(`tree: add folder folder_id=${id}`);
+        setTree((current) => [...current, newFolderNode(id, name)]);
+      },
       createFolder: (parentId) => {
         const id = crypto.randomUUID();
         const folder = newFolderNode(id, "New folder");
+        log.info(`tree: create folder folder_id=${id}`);
         setTree((current) =>
           parentId
             ? insertNode(current, parentId, Number.MAX_SAFE_INTEGER, folder)
@@ -1315,17 +1324,24 @@ export function WorkspaceProvider({
         // Open the inline editor so the user names it immediately, requi-style.
         setRenamingNodeId(id);
       },
-      moveNode: (dragId, target) =>
-        setTree((current) => moveTreeNode(current, dragId, target)),
-      moveNodes: (dragIds, target) =>
-        setTree((current) => moveTreeNodes(current, dragIds, target)),
-      renameDatabase: (id, name) =>
-        setTree((current) => renameNodeInTree(current, id, name)),
+      moveNode: (dragId, target) => {
+        log.info(`tree: move node_id=${dragId} count=1`);
+        setTree((current) => moveTreeNode(current, dragId, target));
+      },
+      moveNodes: (dragIds, target) => {
+        log.info(`tree: move node_id=${dragIds[0]} count=${dragIds.length}`);
+        setTree((current) => moveTreeNodes(current, dragIds, target));
+      },
+      renameDatabase: (id, name) => {
+        log.info(`tree: rename node_id=${id}`);
+        setTree((current) => renameNodeInTree(current, id, name));
+      },
       renameNode: (id, name) => {
         if (name.trim() === "") {
           setRenamingNodeId(null);
           return;
         }
+        log.info(`tree: rename node_id=${id}`);
         setTree((current) => renameNodeInTree(current, id, name.trim()));
         setRenamingNodeId(null);
       },
@@ -1491,6 +1507,7 @@ export function WorkspaceProvider({
       removeNodes,
       selectedIds,
       selectInTree: (id, mode) => {
+        log.debug(`tree: select node_id=${id} mode=${mode}`);
         if (mode === "toggle") {
           setSelectedIds((current) => toggleInSet(current, id));
           setSelectAnchorId(id);

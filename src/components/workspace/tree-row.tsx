@@ -25,6 +25,7 @@ import {
 } from "@/components/workspace/tree-nav";
 import { useConnectionActions } from "@/components/workspace/use-connection";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { log, logError } from "@/lib/logging/log";
 import { backupDatabase, estimateBackupRows } from "@/lib/tauri";
 import {
   backupFilters,
@@ -418,16 +419,19 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
   // dump). SQLite estimates 0 (its file-copy backup streams to disk, never gated).
   const runBackup = async () => {
     const config = connectionOf(node);
+    log.info(`backup: start database_id=${node.id} engine=${node.engine}`);
     let estimate: number;
     try {
       estimate = await estimateBackupRows(config);
     } catch (error) {
+      logError(`backup: failed database_id=${node.id}`, error);
       toast.error(error instanceof Error ? error.message : String(error), {
         duration: Infinity,
       });
       return;
     }
     if (estimate > MAX_BACKUP_ROWS) {
+      log.warn(`backup: blocked database_id=${node.id} rows=${estimate}`);
       toast.error(
         `${node.name} is too large to back up (~${estimate.toLocaleString()} rows, limit ${MAX_BACKUP_ROWS.toLocaleString()}). In-app backup buffers the whole database in memory.`,
         { duration: Infinity },
@@ -439,13 +443,16 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
       filters: backupFilters(node.engine),
     });
     if (path === null) {
+      log.info(`backup: cancelled database_id=${node.id}`);
       return;
     }
     toast.info(`Backing up ${node.name}...`);
     try {
       const summary = await backupDatabase(config, path);
+      log.info(`backup: done database_id=${node.id} path=${summary.path}`);
       toast.success(`Backed up ${node.name} to ${summary.path}`);
     } catch (error) {
+      logError(`backup: failed database_id=${node.id}`, error);
       toast.error(error instanceof Error ? error.message : String(error), {
         duration: Infinity,
       });
