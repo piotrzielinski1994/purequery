@@ -118,6 +118,18 @@ pub fn format_backup_err(engine: &str, ms: u128, error: &str) -> String {
     format!("backup engine={engine} failed ({ms}ms): {error}")
 }
 
+pub fn format_db_ok(command: &str, fields: &str, detail: &str, ms: u128) -> String {
+    format!("db: {command} {fields} {detail} ({ms}ms)")
+}
+
+pub fn format_db_err(command: &str, fields: &str, ms: u128, error: &str) -> String {
+    format!("db: {command} {fields} failed ({ms}ms): {error}")
+}
+
+pub fn format_tx_unsupported(verb: &str, connection_id: &str, engine: &str) -> String {
+    format!("db: transaction {verb} connection_id={connection_id} engine={engine} unsupported")
+}
+
 // A cancelled connect/query rejects with this sentinel (db::CANCEL_SENTINEL). The dispatcher uses
 // this to suppress the error log line - a user Cancel is neutral, not a failure.
 pub fn is_cancel_sentinel(error: &str) -> bool {

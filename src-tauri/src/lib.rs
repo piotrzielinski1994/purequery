@@ -24,6 +24,7 @@ use mssql::MssqlConfig;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
+    log::debug!("db: greet");
     format!("Hello, {}! Greetings from Tauri.", name)
 }
 
@@ -112,8 +113,13 @@ async fn fetch_table(
     sort: Option<Sort>,
     next_token: Option<String>,
 ) -> Result<TableRows, String> {
-    if mongo::is_connected(&connection_id) {
-        return mongo::fetch_documents(
+    let fields = format!(
+        "connection_id={connection_id} table={}",
+        qualified_table(&schema, &table)
+    );
+    let started = std::time::Instant::now();
+    let result = if mongo::is_connected(&connection_id) {
+        mongo::fetch_documents(
             connection_id,
             table,
             limit.unwrap_or(DEFAULT_ROW_LIMIT),
@@ -121,12 +127,11 @@ async fn fetch_table(
             filter,
             sort,
         )
-        .await;
-    }
-    if dynamo::is_connected(&connection_id) {
+        .await
+    } else if dynamo::is_connected(&connection_id) {
         // DynamoDB pages by an opaque token, not offset, and has no server-side sort - so `offset`
         // and `sort` are ignored here; the FE threads `nextToken` from the previous page instead.
-        return dynamo::fetch_table_rows(
+        dynamo::fetch_table_rows(
             connection_id,
             table,
             limit.unwrap_or(DEFAULT_ROW_LIMIT),
@@ -134,10 +139,9 @@ async fn fetch_table(
             filter,
         )
         .await
-        .map(|(rows, _token)| rows);
-    }
-    if mssql::is_connected(&connection_id) {
-        return mssql::fetch_table_rows(
+        .map(|(rows, _token)| rows)
+    } else if mssql::is_connected(&connection_id) {
+        mssql::fetch_table_rows(
             connection_id,
             schema,
             table,
@@ -146,18 +150,54 @@ async fn fetch_table(
             filter,
             sort,
         )
-        .await;
+        .await
+    } else {
+        fetch_table_rows(
+            connection_id,
+            schema,
+            table,
+            limit.unwrap_or(DEFAULT_ROW_LIMIT),
+            offset.unwrap_or(0),
+            filter,
+            sort,
+        )
+        .await
+    };
+    log_db_outcome(log::Level::Debug, "fetch_table", &fields, started, &result, |rows| {
+        format!("rows={}", rows.rows.len())
+    });
+    result
+}
+
+fn qualified_table(schema: &Option<String>, table: &str) -> String {
+    match schema {
+        Some(schema) => format!("{schema}.{table}"),
+        None => table.to_string(),
     }
-    fetch_table_rows(
-        connection_id,
-        schema,
-        table,
-        limit.unwrap_or(DEFAULT_ROW_LIMIT),
-        offset.unwrap_or(0),
-        filter,
-        sort,
-    )
-    .await
+}
+
+// One file-log line per command call: Ok at `level`, Err at error, the cancel sentinel silent.
+fn log_db_outcome<T>(
+    level: log::Level,
+    command: &str,
+    fields: &str,
+    started: std::time::Instant,
+    result: &Result<T, String>,
+    detail: impl Fn(&T) -> String,
+) {
+    let ms = started.elapsed().as_millis();
+    match result {
+        Ok(value) => log::log!(
+            level,
+            "{}",
+            logging::format_db_ok(command, fields, &detail(value), ms)
+        ),
+        Err(error) if !logging::is_cancel_sentinel(error) => log::error!(
+            "{}",
+            logging::format_db_err(command, fields, ms, error)
+        ),
+        Err(_) => {}
+    }
 }
 
 #[tauri::command]
@@ -167,18 +207,26 @@ async fn count_table(
     table: String,
     filter: Option<String>,
 ) -> Result<i64, String> {
-    if mongo::is_connected(&connection_id) {
-        return mongo::count_documents(connection_id, table, filter).await;
-    }
-    if dynamo::is_connected(&connection_id) {
+    let fields = format!(
+        "connection_id={connection_id} table={}",
+        qualified_table(&schema, &table)
+    );
+    let started = std::time::Instant::now();
+    let result = if mongo::is_connected(&connection_id) {
+        mongo::count_documents(connection_id, table, filter).await
+    } else if dynamo::is_connected(&connection_id) {
         // Approximate DescribeTable.ItemCount (fast/free); filter is ignored (an exact filtered
         // count would be a full table scan).
-        return dynamo::count_table_rows(connection_id, table).await;
-    }
-    if mssql::is_connected(&connection_id) {
-        return mssql::count_table_rows(connection_id, schema, table, filter).await;
-    }
-    count_table_rows(connection_id, schema, table, filter).await
+        dynamo::count_table_rows(connection_id, table).await
+    } else if mssql::is_connected(&connection_id) {
+        mssql::count_table_rows(connection_id, schema, table, filter).await
+    } else {
+        count_table_rows(connection_id, schema, table, filter).await
+    };
+    log_db_outcome(log::Level::Info, "count_table", &fields, started, &result, |count| {
+        format!("count={count}")
+    });
+    result
 }
 
 #[tauri::command]
@@ -188,10 +236,7 @@ async fn apply_mutations(
     table: String,
     mutations: Vec<RowMutation>,
 ) -> Result<u64, String> {
-    let qualified = match &schema {
-        Some(schema) => format!("{schema}.{table}"),
-        None => table.clone(),
-    };
+    let qualified = qualified_table(&schema, &table);
     let started = std::time::Instant::now();
     let result = if mongo::is_connected(&connection_id) {
         mongo::apply_mutations(connection_id.clone(), table, mutations).await
@@ -283,21 +328,27 @@ async fn execute_mongo(
 
 #[tauri::command]
 async fn cancel_query(request_id: String) {
+    log::info!("db: cancel_query request_id={request_id}");
     cancel_query_db(request_id).await
 }
 
 #[tauri::command]
 async fn fetch_schema(connection_id: String) -> Result<Vec<TableSchema>, String> {
-    if mongo::is_connected(&connection_id) {
-        return mongo::fetch_schema(connection_id).await;
-    }
-    if dynamo::is_connected(&connection_id) {
-        return dynamo::fetch_schema(connection_id).await;
-    }
-    if mssql::is_connected(&connection_id) {
-        return mssql::fetch_schema(connection_id).await;
-    }
-    fetch_schema_db(connection_id).await
+    let fields = format!("connection_id={connection_id}");
+    let started = std::time::Instant::now();
+    let result = if mongo::is_connected(&connection_id) {
+        mongo::fetch_schema(connection_id).await
+    } else if dynamo::is_connected(&connection_id) {
+        dynamo::fetch_schema(connection_id).await
+    } else if mssql::is_connected(&connection_id) {
+        mssql::fetch_schema(connection_id).await
+    } else {
+        fetch_schema_db(connection_id).await
+    };
+    log_db_outcome(log::Level::Info, "fetch_schema", &fields, started, &result, |tables| {
+        format!("tables={}", tables.len())
+    });
+    result
 }
 
 // Read-only per-table structure for the schema browser (F6 #14): columns/indexes/FK/constraints for
@@ -308,16 +359,29 @@ async fn fetch_table_structure(
     schema: Option<String>,
     table: String,
 ) -> Result<TableStructure, String> {
-    if mongo::is_connected(&connection_id) {
-        return mongo::fetch_table_structure(connection_id, table).await;
-    }
-    if dynamo::is_connected(&connection_id) {
-        return dynamo::fetch_table_structure(connection_id, table).await;
-    }
-    if mssql::is_connected(&connection_id) {
-        return mssql::fetch_table_structure(connection_id, schema, table).await;
-    }
-    fetch_table_structure_db(connection_id, schema, table).await
+    let fields = format!(
+        "connection_id={connection_id} table={}",
+        qualified_table(&schema, &table)
+    );
+    let started = std::time::Instant::now();
+    let result = if mongo::is_connected(&connection_id) {
+        mongo::fetch_table_structure(connection_id, table).await
+    } else if dynamo::is_connected(&connection_id) {
+        dynamo::fetch_table_structure(connection_id, table).await
+    } else if mssql::is_connected(&connection_id) {
+        mssql::fetch_table_structure(connection_id, schema, table).await
+    } else {
+        fetch_table_structure_db(connection_id, schema, table).await
+    };
+    log_db_outcome(
+        log::Level::Info,
+        "fetch_table_structure",
+        &fields,
+        started,
+        &result,
+        |structure| format!("columns={}", structure.columns.len()),
+    );
+    result
 }
 
 // Lists one non-table object kind (procedures/functions/triggers/sequences) with its read-only DDL
@@ -328,13 +392,27 @@ async fn fetch_database_objects(
     connection_id: String,
     kind: ObjectKind,
 ) -> Result<Vec<DatabaseObject>, String> {
-    if mongo::is_connected(&connection_id) || dynamo::is_connected(&connection_id) {
-        return Ok(Vec::new());
-    }
-    if mssql::is_connected(&connection_id) {
-        return mssql::fetch_database_objects(connection_id, kind).await;
-    }
-    fetch_database_objects_db(connection_id, kind).await
+    let fields = format!(
+        "connection_id={connection_id} kind={}",
+        format!("{kind:?}").to_lowercase()
+    );
+    let started = std::time::Instant::now();
+    let result = if mongo::is_connected(&connection_id) || dynamo::is_connected(&connection_id) {
+        Ok(Vec::new())
+    } else if mssql::is_connected(&connection_id) {
+        mssql::fetch_database_objects(connection_id, kind).await
+    } else {
+        fetch_database_objects_db(connection_id, kind).await
+    };
+    log_db_outcome(
+        log::Level::Info,
+        "fetch_database_objects",
+        &fields,
+        started,
+        &result,
+        |objects| format!("objects={}", objects.len()),
+    );
+    result
 }
 
 // Manual-commit transaction control (F12), SQL engines only. `begin_transaction` opens a tx on the
@@ -343,12 +421,7 @@ async fn fetch_database_objects(
 // DBeaver's, offers no such toolbar) so these reject a Mongo connection with a clear error.
 #[tauri::command]
 async fn begin_transaction(connection_id: String) -> Result<(), String> {
-    if mongo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for MongoDB".to_string());
-    }
-    if dynamo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for DynamoDB".to_string());
-    }
+    reject_unsupported_tx("begin", &connection_id)?;
     let started = std::time::Instant::now();
     let result = if mssql::is_connected(&connection_id) {
         mssql::begin_transaction(connection_id.clone()).await
@@ -361,12 +434,7 @@ async fn begin_transaction(connection_id: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn commit_transaction(connection_id: String) -> Result<(), String> {
-    if mongo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for MongoDB".to_string());
-    }
-    if dynamo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for DynamoDB".to_string());
-    }
+    reject_unsupported_tx("commit", &connection_id)?;
     let started = std::time::Instant::now();
     let result = if mssql::is_connected(&connection_id) {
         mssql::commit_transaction(connection_id.clone()).await
@@ -379,12 +447,7 @@ async fn commit_transaction(connection_id: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn rollback_transaction(connection_id: String) -> Result<(), String> {
-    if mongo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for MongoDB".to_string());
-    }
-    if dynamo::is_connected(&connection_id) {
-        return Err("manual-commit transactions are not supported for DynamoDB".to_string());
-    }
+    reject_unsupported_tx("rollback", &connection_id)?;
     let started = std::time::Instant::now();
     let result = if mssql::is_connected(&connection_id) {
         mssql::rollback_transaction(connection_id.clone()).await
@@ -395,17 +458,41 @@ async fn rollback_transaction(connection_id: String) -> Result<(), String> {
     result
 }
 
+// MongoDB/DynamoDB have no manual-commit transactions: warn and reject with a clear error.
+fn reject_unsupported_tx(verb: &str, connection_id: &str) -> Result<(), String> {
+    let (engine, label) = if mongo::is_connected(connection_id) {
+        ("mongodb", "MongoDB")
+    } else if dynamo::is_connected(connection_id) {
+        ("dynamodb", "DynamoDB")
+    } else {
+        return Ok(());
+    };
+    log::warn!(
+        "{}",
+        logging::format_tx_unsupported(verb, connection_id, engine)
+    );
+    Err(format!(
+        "manual-commit transactions are not supported for {label}"
+    ))
+}
+
 #[tauri::command]
 fn transaction_state(connection_id: String) -> bool {
+    let open = transaction_open(&connection_id);
+    log::debug!("db: transaction_state connection_id={connection_id} open={open}");
+    open
+}
+
+fn transaction_open(connection_id: &str) -> bool {
     // Mongo/DynamoDB never have an open manual-commit tx; the SQL registry returns false for any
     // unknown id.
-    if mongo::is_connected(&connection_id) || dynamo::is_connected(&connection_id) {
+    if mongo::is_connected(connection_id) || dynamo::is_connected(connection_id) {
         return false;
     }
-    if mssql::is_connected(&connection_id) {
-        return mssql::transaction_state(&connection_id);
+    if mssql::is_connected(connection_id) {
+        return mssql::transaction_state(connection_id);
     }
-    transaction_state_db(connection_id)
+    transaction_state_db(connection_id.to_string())
 }
 
 // Approximate total row/document count for the giant-DB guardrail - catalog estimates, not
@@ -416,6 +503,20 @@ fn transaction_state(connection_id: String) -> bool {
 #[tauri::command]
 async fn estimate_backup_rows(config: serde_json::Value) -> Result<i64, String> {
     let engine = config_engine(&config).unwrap_or("?").to_string();
+    let started = std::time::Instant::now();
+    let result = estimate_rows_for(&engine, config).await;
+    log_db_outcome(
+        log::Level::Info,
+        "estimate_backup_rows",
+        &format!("engine={engine}"),
+        started,
+        &result,
+        |rows| format!("rows={rows}"),
+    );
+    result
+}
+
+async fn estimate_rows_for(engine: &str, config: serde_json::Value) -> Result<i64, String> {
     if engine == "mongodb" {
         return match serde_json::from_value::<MongoConfig>(config) {
             Ok(mongo_config) => backup::estimate_mongo_rows(mongo_config).await,
@@ -513,6 +614,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             logging::init(app.handle());
+            log::info!("app: setup complete");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -536,8 +638,13 @@ pub fn run() {
             backup_database,
             logging::log_message
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                log::info!("app: exit");
+            }
+        });
 }
 
 #[cfg(test)]
