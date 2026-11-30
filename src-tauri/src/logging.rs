@@ -53,6 +53,7 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             Target::new(TargetKind::Webview),
         ])
         .level(log::LevelFilter::Info)
+        .level_for("purequery_lib", log::LevelFilter::Debug)
         .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepAll)
         .max_file_size(50_000_000)
         .build();
@@ -69,11 +70,16 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 // log::info! calls. Best-effort on the FE side; here we just map the level.
 #[tauri::command]
 pub fn log_message(level: String, message: String) {
-    match level.as_str() {
-        "error" => log::error!("{message}"),
-        "warn" => log::warn!("{message}"),
-        "debug" => log::debug!("{message}"),
-        _ => log::info!("{message}"),
+    log::log!(log_level(&level), "{message}");
+}
+
+pub fn log_level(level: &str) -> log::Level {
+    match level {
+        "trace" => log::Level::Trace,
+        "debug" => log::Level::Debug,
+        "warn" => log::Level::Warn,
+        "error" => log::Level::Error,
+        _ => log::Level::Info,
     }
 }
 
