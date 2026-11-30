@@ -228,3 +228,122 @@ mod tests {
         assert!(stamp.chars().all(|c| c.is_ascii_digit()));
     }
 }
+
+// STACK-F1: leveled facade bridge + one generic line shape for every remaining #[tauri::command].
+#[cfg(test)]
+mod action_logging_tests {
+    use super::{format_db_err, format_db_ok, format_tx_unsupported, log_level};
+
+    // behavior (AC-002): each facade level maps to the same log::Level (no remap); trace has its own
+    // arm and an unknown level falls back to Info.
+    #[test]
+    fn should_map_each_facade_level_to_the_same_log_level() {
+        assert_eq!(log_level("trace"), log::Level::Trace);
+        assert_eq!(log_level("debug"), log::Level::Debug);
+        assert_eq!(log_level("info"), log::Level::Info);
+        assert_eq!(log_level("warn"), log::Level::Warn);
+        assert_eq!(log_level("error"), log::Level::Error);
+        assert_eq!(log_level("verbose"), log::Level::Info);
+    }
+
+    // behavior (AC-024, TC-027): the ok line of every newly logged command is "db: <command>
+    // <fields> <detail> (<ms>ms)" with whitespace-free key=value fields.
+    #[test]
+    fn should_format_db_ok_line_for_each_newly_logged_command() {
+        let cases = [
+            (
+                "fetch_table",
+                "connection_id=c1 table=public.users",
+                "rows=50",
+                "db: fetch_table connection_id=c1 table=public.users rows=50 (12ms)",
+            ),
+            (
+                "count_table",
+                "connection_id=c1 table=users",
+                "count=7",
+                "db: count_table connection_id=c1 table=users count=7 (12ms)",
+            ),
+            (
+                "fetch_schema",
+                "connection_id=c1",
+                "tables=3",
+                "db: fetch_schema connection_id=c1 tables=3 (12ms)",
+            ),
+            (
+                "fetch_table_structure",
+                "connection_id=c1 table=public.users",
+                "columns=4",
+                "db: fetch_table_structure connection_id=c1 table=public.users columns=4 (12ms)",
+            ),
+            (
+                "fetch_database_objects",
+                "connection_id=c1 kind=views",
+                "objects=2",
+                "db: fetch_database_objects connection_id=c1 kind=views objects=2 (12ms)",
+            ),
+            (
+                "estimate_backup_rows",
+                "engine=postgres",
+                "rows=1000",
+                "db: estimate_backup_rows engine=postgres rows=1000 (12ms)",
+            ),
+        ];
+        for (command, fields, detail, expected) in cases {
+            assert_eq!(format_db_ok(command, fields, detail, 12), expected);
+        }
+    }
+
+    // behavior (AC-025, TC-027): the Err branch of every newly logged command is "db: <command>
+    // <fields> failed (<ms>ms): <error>".
+    #[test]
+    fn should_format_db_err_line_for_each_newly_logged_command() {
+        let cases = [
+            (
+                "fetch_table",
+                "connection_id=c1 table=public.users",
+                "db: fetch_table connection_id=c1 table=public.users failed (9ms): relation does not exist",
+            ),
+            (
+                "count_table",
+                "connection_id=c1 table=users",
+                "db: count_table connection_id=c1 table=users failed (9ms): relation does not exist",
+            ),
+            (
+                "fetch_schema",
+                "connection_id=c1",
+                "db: fetch_schema connection_id=c1 failed (9ms): relation does not exist",
+            ),
+            (
+                "fetch_table_structure",
+                "connection_id=c1 table=public.users",
+                "db: fetch_table_structure connection_id=c1 table=public.users failed (9ms): relation does not exist",
+            ),
+            (
+                "fetch_database_objects",
+                "connection_id=c1 kind=views",
+                "db: fetch_database_objects connection_id=c1 kind=views failed (9ms): relation does not exist",
+            ),
+            (
+                "estimate_backup_rows",
+                "engine=postgres",
+                "db: estimate_backup_rows engine=postgres failed (9ms): relation does not exist",
+            ),
+        ];
+        for (command, fields, expected) in cases {
+            assert_eq!(
+                format_db_err(command, fields, 9, "relation does not exist"),
+                expected
+            );
+        }
+    }
+
+    // behavior (AC-026, TC-029): a transaction verb rejected for a non-SQL engine names the verb,
+    // the connection id and the engine.
+    #[test]
+    fn should_format_unsupported_transaction_line_with_verb_connection_and_engine() {
+        assert_eq!(
+            format_tx_unsupported("begin", "c1", "mongodb"),
+            "db: transaction begin connection_id=c1 engine=mongodb unsupported"
+        );
+    }
+}

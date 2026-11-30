@@ -1,0 +1,554 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  renderApp,
+  waitForShell,
+} from "@/components/workspace/__tests__/action-logging-harness";
+import { __resetInFlightConnects } from "@/components/workspace/use-connection";
+import { WorkspaceLoader } from "@/components/workspace/workspace-loader";
+import { createInMemorySettingsStore } from "@/lib/settings/in-memory-store";
+import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
+import { SettingsProvider } from "@/lib/settings/settings-context";
+import {
+  SHORTCUT_ACTIONS,
+  type ShortcutActionId,
+} from "@/lib/shortcuts/registry";
+import { toast } from "sonner";
+import { executeSql, fetchTable } from "@/lib/tauri";
+import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
+import {
+  clearLogLines,
+  expectAreaPrefixed,
+  linesMatching,
+} from "@/test/log-capture";
+import { QueryWrapper } from "@/test/query-wrapper";
+
+vi.mock("@/lib/logging/log", async () =>
+  (await import("@/test/log-capture")).createLogModuleMock(),
+);
+
+vi.mock("@/lib/tauri", async () =>
+  (await import("@/test/tauri-mock")).createTauriMock(),
+);
+
+vi.mock("sonner", () => ({
+  Toaster: () => null,
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    message: vi.fn(),
+    dismiss: vi.fn(),
+  }),
+}));
+
+type User = ReturnType<typeof userEvent.setup>;
+
+// react-resizable-panels measures via offsetWidth/offsetHeight (0 in jsdom); a real size makes the
+// panel-resize actions functional (same technique as panel-resize-actions.test.tsx).
+let sizeDescriptors: Array<[string, PropertyDescriptor | undefined]> = [];
+
+// CodeMirror's hover plugin measures text ranges, which jsdom does not implement.
+if (!Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+}
+if (!Range.prototype.getBoundingClientRect) {
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  __resetInFlightConnects();
+  clearLogLines();
+  sizeDescriptors = ["offsetWidth", "offsetHeight"].map((prop) => [
+    prop,
+    Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop),
+  ]);
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+    configurable: true,
+    get: () => 1000,
+  });
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get: () => 500,
+  });
+});
+
+afterEach(() => {
+  for (const [prop, descriptor] of sizeDescriptors) {
+    if (descriptor) {
+      Object.defineProperty(HTMLElement.prototype, prop, descriptor);
+    }
+  }
+  expectAreaPrefixed();
+  document.documentElement.classList.remove("dark");
+});
+
+// --- scenes: the app state each shortcut scope needs ----------------------------------------------
+
+// A live table (users) active next to its database tab.
+async function tableScene() {
+  renderApp({ openTabIds: ["db-app", "tbl-users"], activeTabId: "tbl-users" });
+  await waitForShell();
+  await screen.findByText("Ada");
+}
+
+// The table scene plus a back-history entry (users -> orders).
+async function historyScene(user: User) {
+  await tableScene();
+  await user.click(screen.getByRole("button", { name: "probe: navigate to orders" }));
+  await waitFor(() => expect(tab("orders")).toHaveAttribute("aria-selected", "true"));
+}
+
+// app_db's SQL tab active (the split view with a live editor).
+async function sqlScene() {
+  renderApp({ openTabIds: ["db-app"], activeTabId: "db-app" });
+  await waitForShell();
+  await waitFor(() => expect(editorContent()).not.toBeNull());
+}
+
+// The sidebar with prod > team expanded, staging collapsed, no open tab.
+async function treeScene() {
+  renderApp({ expandedIds: ["folder-prod", "folder-team"] });
+  await waitForShell();
+}
+
+const tab = (name: string) => screen.getByRole("tab", { name });
+const pick = vi.fn(() => Promise.resolve<string | null>(null));
+
+function treeOrder(): string[] {
+  return screen
+    .getAllByRole("treeitem")
+    .map((el) => el.getAttribute("aria-label") ?? el.textContent ?? "");
+}
+
+const isBefore = (first: string, second: string) =>
+  treeOrder().indexOf(first) < treeOrder().indexOf(second);
+const row = (name: string) => screen.getByRole("treeitem", { name });
+const gridRow = (text: string) => screen.getByText(text).closest("tr") as HTMLElement;
+
+function editorContent(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("#content .cm-content");
+}
+
+// In the full layout a pointer click does not leave DOM focus inside the grid/editor under jsdom
+// (the resizable-panel handles take it), so the scope's focus is set explicitly before the keys.
+function focusGrid() {
+  const container = screen
+    .getByRole("table")
+    .closest<HTMLElement>('div[tabindex="-1"]');
+  container?.focus();
+}
+
+function focusEditor() {
+  editorContent()?.focus();
+}
+
+function press(init: KeyboardEventInit & { key: string }) {
+  fireEvent.keyDown(document.activeElement ?? document.body, init);
+}
+
+async function focusRowAndType(user: User, name: string, keys: string) {
+  row(name).focus();
+  await user.keyboard(keys);
+}
+
+type Case = {
+  id: ShortcutActionId;
+  arrange: (user: User) => Promise<void>;
+  fire: (user: User) => Promise<void> | void;
+  line: RegExp;
+  // An observable effect of the action itself, checked first so a red test fails on the missing
+  // log line - not on a shortcut that never fired.
+  effect?: () => void;
+};
+
+const CASES: Case[] = [
+  {
+    id: "open-command-palette",
+    arrange: tableScene,
+    fire: () => press({ key: "k", ctrlKey: true }),
+    line: /^palette: open\b/,
+    effect: () => expect(screen.getByRole("dialog")).toBeInTheDocument(),
+  },
+  {
+    id: "open-quick-open",
+    arrange: tableScene,
+    fire: () => press({ key: "p", ctrlKey: true }),
+    line: /^palette: quick open\b/,
+    effect: () => expect(screen.getByRole("dialog")).toBeInTheDocument(),
+  },
+  {
+    id: "open-workspace",
+    arrange: async () => {
+      render(
+        <QueryWrapper>
+          <SettingsProvider store={createInMemorySettingsStore({ ...DEFAULT_SETTINGS })}>
+            <WorkspaceLoader
+              fs={createInMemoryWorkspaceFs({})}
+              picker={{ pick }}
+            />
+          </SettingsProvider>
+        </QueryWrapper>,
+      );
+      await screen.findByRole("button", { name: /open workspace folder/i });
+    },
+    fire: () => press({ key: "o", ctrlKey: true }),
+    line: /^workspace: open folder (picked|cancelled)\b/,
+    effect: () => expect(pick).toHaveBeenCalledTimes(1),
+  },
+  {
+    id: "new-database",
+    arrange: tableScene,
+    fire: () => press({ key: "n", ctrlKey: true }),
+    line: /^tree: add database database_id=\S+/,
+  },
+  {
+    id: "new-folder",
+    arrange: tableScene,
+    fire: async (user) => {
+      press({ key: "n", ctrlKey: true, shiftKey: true });
+      const dialog = await screen.findByRole("dialog");
+      await user.type(within(dialog).getByLabelText(/^name$/i), "logs{Enter}");
+    },
+    line: /^tree: add folder folder_id=\S+/,
+    effect: () => expect(row("logs")).toBeInTheDocument(),
+  },
+  {
+    id: "toggle-sidebar",
+    arrange: tableScene,
+    fire: () => press({ key: "b", ctrlKey: true }),
+    line: /^layout: sidebar visible=false\b/,
+    effect: () => expect(screen.queryByRole("tree", { name: /navigator/i })).toBeNull(),
+  },
+  {
+    id: "toggle-console",
+    arrange: tableScene,
+    fire: () => press({ key: "j", ctrlKey: true }),
+    line: /^layout: console visible=false\b/,
+    effect: () => expect(screen.queryByRole("region", { name: /console/i })).toBeNull(),
+  },
+  {
+    id: "panel-expand",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{Control>}{Alt>}={/Alt}{/Control}"),
+    line: /^layout: panel resize group=\S+ delta=\S+/,
+  },
+  {
+    id: "panel-shrink",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{Control>}{Alt>}-{/Alt}{/Control}"),
+    line: /^layout: panel resize group=\S+ delta=\S+/,
+  },
+  {
+    id: "toggle-theme",
+    arrange: tableScene,
+    fire: () => press({ key: "l", ctrlKey: true, shiftKey: true }),
+    line: /^settings: theme mode=\S+/,
+    effect: () =>
+      expect(document.documentElement.classList.contains("dark")).toBe(true),
+  },
+  {
+    id: "toggle-split-orientation",
+    arrange: sqlScene,
+    fire: () => press({ key: "\\", ctrlKey: true }),
+    line: /^layout: split orientation=\S+/,
+  },
+  {
+    id: "next-tab",
+    arrange: tableScene,
+    fire: () => press({ key: "Tab", ctrlKey: true }),
+    line: /^tab: next\b/,
+    effect: () => expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "prev-tab",
+    arrange: tableScene,
+    fire: () => press({ key: "Tab", ctrlKey: true, shiftKey: true }),
+    line: /^tab: prev\b/,
+    effect: () => expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "nav-back",
+    arrange: historyScene,
+    fire: () => press({ key: "[", ctrlKey: true }),
+    line: /^nav: back\b/,
+    effect: () => expect(tab("users")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "nav-forward",
+    arrange: async (user) => {
+      await historyScene(user);
+      await user.click(screen.getByRole("button", { name: "probe: go back" }));
+      await waitFor(() => expect(tab("users")).toHaveAttribute("aria-selected", "true"));
+    },
+    fire: () => press({ key: "]", ctrlKey: true }),
+    line: /^nav: forward\b/,
+    effect: () => expect(tab("orders")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "close-tab",
+    arrange: tableScene,
+    fire: () => press({ key: "w", ctrlKey: true }),
+    line: /^tab: close node_id=tbl-users\b/,
+    effect: () => expect(screen.queryByRole("tab", { name: "users" })).toBeNull(),
+  },
+  {
+    id: "close-other-tabs",
+    arrange: tableScene,
+    fire: () => press({ key: "w", ctrlKey: true, altKey: true }),
+    line: /^tab: close others keep_id=tbl-users\b/,
+    effect: () => expect(screen.queryByRole("tab", { name: "app_db" })).toBeNull(),
+  },
+  {
+    id: "toggle-record-view",
+    arrange: tableScene,
+    fire: () => fireEvent.keyDown(document.body, { key: "Tab" }),
+    line: /^table: record view (on|off)\b/,
+  },
+  {
+    id: "toggle-json-view",
+    arrange: tableScene,
+    fire: () =>
+      fireEvent.keyDown(document.body, { key: "j", ctrlKey: true, shiftKey: true }),
+    line: /^table: json view (on|off)\b/,
+  },
+  {
+    id: "toggle-structure-view",
+    arrange: tableScene,
+    fire: () =>
+      fireEvent.keyDown(document.body, { key: "i", ctrlKey: true, shiftKey: true }),
+    line: /^table: structure view (on|off)\b/,
+  },
+  {
+    id: "open-find",
+    arrange: tableScene,
+    fire: async (user) => {
+      await user.click(gridRow("Ada"));
+      focusGrid();
+      await user.keyboard("{Control>}f{/Control}");
+    },
+    line: /^table: find open\b/,
+    effect: () =>
+      expect(screen.getByRole("textbox", { name: "Find" })).toBeInTheDocument(),
+  },
+  {
+    id: "refresh-table",
+    arrange: tableScene,
+    fire: () => fireEvent.keyDown(document.body, { key: "r", ctrlKey: true }),
+    line: /^table: refresh table_id=tbl-users\b/,
+    effect: () => expect(vi.mocked(fetchTable).mock.calls.length).toBeGreaterThan(1),
+  },
+  {
+    id: "delete-rows",
+    arrange: tableScene,
+    fire: async (user) => {
+      await user.click(gridRow("Ada"));
+      focusGrid();
+      await user.keyboard("{Backspace}");
+    },
+    line: /^table: stage kind=delete\b/,
+    effect: () => expect(gridRow("Ada").className).toMatch(/line-through|opacity/),
+  },
+  {
+    id: "delete-nodes",
+    arrange: treeScene,
+    fire: async (user) => {
+      await user.click(row("staging"));
+      await user.keyboard("{Backspace}");
+    },
+    line: /^tree: delete requested count=1\b/,
+    effect: () => expect(screen.getByRole("dialog")).toBeInTheDocument(),
+  },
+  {
+    id: "run-query",
+    arrange: sqlScene,
+    fire: async (user) => {
+      focusEditor();
+      await user.keyboard("{Control>}{Enter}{/Control}");
+    },
+    line: /^sql: run database_id=db-app\b/,
+    effect: () => expect(vi.mocked(executeSql)).toHaveBeenCalled(),
+  },
+  {
+    id: "save-script",
+    arrange: sqlScene,
+    fire: async (user) => {
+      focusEditor();
+      await user.keyboard("{Control>}s{/Control}");
+    },
+    line: /^sql: save script database_id=db-app\b/,
+    effect: () => expect(vi.mocked(toast.success)).toHaveBeenCalled(),
+  },
+  {
+    id: "tree-nav-up",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "team", "{ArrowUp}"),
+    line: /^tree: select node_id=folder-prod mode=replace\b/,
+    effect: () => expect(row("prod")).toHaveFocus(),
+  },
+  {
+    id: "tree-nav-down",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{ArrowDown}"),
+    line: /^tree: select node_id=folder-team mode=replace\b/,
+    effect: () => expect(row("team")).toHaveFocus(),
+  },
+  {
+    id: "tree-nav-first",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "team", "{Home}"),
+    line: /^tree: select node_id=folder-prod mode=replace\b/,
+    effect: () => expect(row("prod")).toHaveFocus(),
+  },
+  {
+    id: "tree-nav-last",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{End}"),
+    line: /^tree: select node_id=db-scratch mode=replace\b/,
+    effect: () => expect(row("scratch_db")).toHaveFocus(),
+  },
+  {
+    id: "tree-expand",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{ArrowRight}"),
+    line: /^tree: (expand|collapse) node_id=folder-staging\b/,
+    effect: () => expect(row("admin_db")).toBeInTheDocument(),
+  },
+  {
+    id: "tree-collapse",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{ArrowLeft}"),
+    line: /^tree: (expand|collapse) node_id=folder-prod\b/,
+    effect: () => expect(screen.queryByRole("treeitem", { name: "team" })).toBeNull(),
+  },
+  {
+    id: "tree-activate",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Enter}"),
+    line: /^tree: (expand|collapse) node_id=folder-staging\b/,
+    effect: () => expect(row("admin_db")).toBeInTheDocument(),
+  },
+  {
+    id: "tree-extend-up",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "team", "{Shift>}{ArrowUp}{/Shift}"),
+    line: /^tree: select node_id=folder-prod mode=range\b/,
+    effect: () => expect(row("prod")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "tree-extend-down",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "prod", "{Shift>}{ArrowDown}{/Shift}"),
+    line: /^tree: select node_id=folder-team mode=range\b/,
+    effect: () => expect(row("team")).toHaveAttribute("aria-selected", "true"),
+  },
+  {
+    id: "tree-move-up",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "scratch_db", "{Alt>}{ArrowUp}{/Alt}"),
+    line: /^tree: move node_id=db-scratch\b/,
+    effect: () => expect(isBefore("scratch_db", "staging")).toBe(true),
+  },
+  {
+    id: "tree-move-down",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Alt>}{ArrowDown}{/Alt}"),
+    line: /^tree: move node_id=folder-staging\b/,
+    effect: () => expect(isBefore("scratch_db", "staging")).toBe(true),
+  },
+  {
+    id: "tree-outdent",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "team", "{Alt>}{ArrowLeft}{/Alt}"),
+    line: /^tree: move node_id=folder-team\b/,
+  },
+  {
+    id: "tree-nest",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Alt>}{ArrowRight}{/Alt}"),
+    line: /^tree: move node_id=folder-staging\b/,
+  },
+  {
+    id: "open-context-menu",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Shift>}{F10}{/Shift}"),
+    line: /^tree: context menu\b/,
+    effect: () => expect(screen.getByRole("menuitem", { name: /rename/i })).toBeInTheDocument(),
+  },
+];
+
+function caseFor(id: ShortcutActionId): Case {
+  const found = CASES.find((c) => c.id === id);
+  if (!found) {
+    throw new Error(`no shortcut logging case for ${id}`);
+  }
+  return found;
+}
+
+describe("shortcut action logging", () => {
+  // AC-014, AC-010, TC-016, TC-011 - behavior: firing each binding in its scope writes exactly one
+  // line naming the action, with an allowed area prefix. The table is keyed off the registry, so a
+  // registry action without a case fails here rather than going untested.
+  it.each(SHORTCUT_ACTIONS.map((action) => [action.id, caseFor(action.id)] as const))(
+    "should write one line naming the action if the %s shortcut fires",
+    async (_id, testCase) => {
+      const user = userEvent.setup();
+      await testCase.arrange(user);
+      clearLogLines();
+
+      await testCase.fire(user);
+
+      if (testCase.effect) {
+        await waitFor(testCase.effect);
+      }
+      await waitFor(() => expect(linesMatching(testCase.line)).toHaveLength(1));
+    },
+  );
+});
+
+describe("shortcut guards", () => {
+  // AC-014 (edge: a guarded shortcut that no-ops writes no line) - behavior: close-tab writes one
+  // line for the real close and none when it fires again with no active tab.
+  it("should write a close line for a real close and none if close-tab fires with no active tab", async () => {
+    renderApp({ openTabIds: ["db-scratch"], activeTabId: "db-scratch" });
+    await waitForShell();
+    clearLogLines();
+
+    press({ key: "w", ctrlKey: true });
+    await waitFor(() =>
+      expect(screen.queryByRole("tab", { name: "scratch_db" })).toBeNull(),
+    );
+    press({ key: "w", ctrlKey: true });
+
+    await waitFor(() => expect(linesMatching(/^tab: close\b/)).toHaveLength(1));
+  });
+
+  // AC-019 (edge: resizeFocusedPanel with no resolvable target writes no line) - behavior: an expand
+  // with the content area last clicked writes nothing; with the tree focused it writes one line.
+  it("should write no resize line without a target panel and one with the tree focused", async () => {
+    const user = userEvent.setup();
+    renderApp({ expandedIds: ["folder-prod", "folder-team"] });
+    await waitForShell();
+    clearLogLines();
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.click(document.getElementById("content") as HTMLElement);
+    await user.keyboard("{Control>}{Alt>}={/Alt}{/Control}");
+    expect(linesMatching(/^layout: panel resize\b/)).toHaveLength(0);
+
+    await focusRowAndType(user, "prod", "{Control>}{Alt>}={/Alt}{/Control}");
+
+    await waitFor(() =>
+      expect(linesMatching(/^layout: panel resize\b/)).toHaveLength(1),
+    );
+  });
+});

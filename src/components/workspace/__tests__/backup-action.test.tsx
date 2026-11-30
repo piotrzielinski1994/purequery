@@ -8,6 +8,11 @@ import { SidebarTree } from "@/components/workspace/sidebar-tree";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { backupDatabase, estimateBackupRows } from "@/lib/tauri";
 import { MAX_BACKUP_ROWS } from "@/lib/workspace/backup";
+import {
+  clearLogLines,
+  expectAreaPrefixed,
+  linesMatching,
+} from "@/test/log-capture";
 
 vi.mock("@/lib/tauri", () => ({
   connectDatabase: vi.fn(),
@@ -28,6 +33,10 @@ vi.mock("sonner", () => ({
   Toaster: () => null,
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
+
+vi.mock("@/lib/logging/log", async () =>
+  (await import("@/test/log-capture")).createLogModuleMock(),
+);
 
 function renderTree() {
   return render(
@@ -130,5 +139,49 @@ describe("database row Backup action (F16)", () => {
 
     await waitFor(() => expect(backupDatabase).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("database row Backup logging (STACK-F1)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearLogLines();
+  });
+
+  // AC-015, TC-025 (edge: a null dialog is a cancel, not a failure) - behavior: one info cancel
+  // line naming the database id, and no error line.
+  it("should write one info cancel line and no error line if the save dialog returns null", async () => {
+    vi.mocked(save).mockResolvedValueOnce(null);
+    const user = userEvent.setup();
+    renderTree();
+
+    fireEvent.contextMenu(screen.getByRole("treeitem", { name: "admin_db" }));
+    await user.click(menuItem(/^backup/i));
+
+    await waitFor(() =>
+      expect(
+        linesMatching(/^backup: cancelled database_id=db-admin\b/, "info"),
+      ).toHaveLength(1),
+    );
+    expect(linesMatching(/./, "error")).toHaveLength(0);
+    expectAreaPrefixed();
+  });
+
+  // AC-015, AC-022, TC-025 - behavior: a rejected backup writes an error line with the error text.
+  it("should write a backup error line with the error text if the backup command rejects", async () => {
+    vi.mocked(save).mockResolvedValueOnce("/tmp/admin.dump");
+    vi.mocked(backupDatabase).mockRejectedValueOnce("connection refused");
+    const user = userEvent.setup();
+    renderTree();
+
+    fireEvent.contextMenu(screen.getByRole("treeitem", { name: "admin_db" }));
+    await user.click(menuItem(/^backup/i));
+
+    await waitFor(() =>
+      expect(linesMatching(/^backup: .*connection refused/, "error")).toHaveLength(
+        1,
+      ),
+    );
+    expectAreaPrefixed();
   });
 });

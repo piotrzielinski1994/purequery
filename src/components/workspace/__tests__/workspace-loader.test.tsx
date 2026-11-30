@@ -15,6 +15,11 @@ import type {
   QueryResult,
   TreeNode,
 } from "@/lib/workspace/model";
+import {
+  clearLogLines,
+  linesMatching,
+  logLines,
+} from "@/test/log-capture";
 import { QueryWrapper } from "@/test/query-wrapper";
 
 vi.mock("@/lib/tauri", () => ({
@@ -28,6 +33,10 @@ vi.mock("sonner", () => ({
   Toaster: () => null,
   toast: { success: vi.fn(), error: vi.fn() },
 }));
+
+vi.mock("@/lib/logging/log", async () =>
+  (await import("@/test/log-capture")).createLogModuleMock(),
+);
 
 const EMPTY_RESULT: QueryResult = {
   status: "success",
@@ -100,6 +109,78 @@ function renderLoader({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearLogLines();
+});
+
+describe("WorkspaceLoader logging (STACK-F1)", () => {
+  // AC-015, AC-022, TC-018 - behavior: a read failure writes one error line carrying the error text.
+  it("should write one workspace error line with the error text if the workspace read fails", async () => {
+    const fs: WorkspaceFs = {
+      readWorkspace: () =>
+        Promise.resolve({ ok: false, error: "EACCES: permission denied" }),
+      writeWorkspace: vi.fn(() => Promise.resolve({ ok: true as const })),
+    };
+
+    renderLoader({ workspacePath: "/ws/locked", fs });
+
+    await waitFor(() =>
+      expect(linesMatching(/^workspace/, "error")).toHaveLength(1),
+    );
+    expect(linesMatching(/^workspace/, "error")[0].message).toContain(
+      "EACCES: permission denied",
+    );
+  });
+
+  // AC-007, TC-008 - behavior: the migrated load-success line keeps its level and text.
+  it("should write the same workspace loaded info line through the facade if a workspace loads", async () => {
+    renderLoader({
+      workspacePath: "/ws/demo",
+      workspaces: { "/ws/demo": serialize(sampleTree, "Demo") },
+    });
+
+    await screen.findByText("Billing");
+
+    expect(logLines()).toContainEqual({
+      level: "info",
+      message: "workspace loaded: 1 root nodes from /ws/demo",
+    });
+  });
+
+  // AC-015 - behavior: the folder picker writes a cancel line when dismissed and a picked line
+  // naming the path when a folder is chosen.
+  it("should write an info line for a cancelled pick and one naming the path for a picked folder", async () => {
+    const user = userEvent.setup();
+    const pick = vi
+      .fn<() => Promise<string | null>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("/ws/picked");
+    renderLoader({
+      workspacePath: undefined,
+      workspaces: { "/ws/picked": serialize(sampleTree, "Picked") },
+      picker: { pick },
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: /open workspace folder/i }),
+    );
+    await waitFor(() =>
+      expect(
+        linesMatching(/^workspace: open folder cancelled/, "info"),
+      ).toHaveLength(1),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: /open workspace folder/i }),
+    );
+    await waitFor(() =>
+      expect(
+        linesMatching(
+          /^workspace: open folder picked path=\/ws\/picked\b/,
+          "info",
+        ),
+      ).toHaveLength(1),
+    );
+  });
 });
 
 describe("WorkspaceLoader loaded workspace (TC-004)", () => {
