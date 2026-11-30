@@ -16,6 +16,7 @@ import {
   useStructureView,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -94,6 +95,7 @@ export function CommandPalette({
     const current = activeTabId !== null ? openTabIds.indexOf(activeTabId) : -1;
     const length = openTabIds.length;
     const next = (((current + step) % length) + length) % length;
+    log.info(step > 0 ? "tab: next" : "tab: prev");
     setActiveTab(openTabIds[next]);
   };
 
@@ -160,7 +162,10 @@ export function CommandPalette({
     name: def.name,
     group: def.group,
     binding: def.actionId ? (effective[def.actionId][0] ?? "") : undefined,
-    run: () => handlers[def.id](),
+    run: () => {
+      log.info(`palette: run command=${def.id}`);
+      handlers[def.id]();
+    },
   }));
 
   return (

@@ -12,6 +12,7 @@ import { type Extension, Prec } from "@codemirror/state";
 import { type EditorView, keymap, type Panel } from "@codemirror/view";
 import { createRoot, type Root } from "react-dom/client";
 import { FindBar } from "@/components/workspace/find-bar";
+import { log } from "@/lib/logging/log";
 
 // The current query's total match count + the 1-based index of the match containing (or after) the
 // cursor. Scans the doc with the search cursor - fine for an editor buffer (not a 200-row grid).
@@ -118,6 +119,7 @@ export function editorFind(openKey: string): Extension {
         {
           key: openKey,
           run: (view) => {
+            log.info("sql: find open");
             openSearchPanel(view);
             return true;
           },
