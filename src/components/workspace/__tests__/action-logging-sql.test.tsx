@@ -90,7 +90,7 @@ function databaseNode(overrides: Partial<DatabaseNode> = {}): DatabaseNode {
       message: "",
     },
     ...overrides,
-  };
+  } as DatabaseNode;
 }
 
 function newClient() {
