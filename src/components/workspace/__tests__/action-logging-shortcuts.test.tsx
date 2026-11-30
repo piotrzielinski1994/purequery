@@ -164,7 +164,7 @@ async function focusRowAndType(user: User, name: string, keys: string) {
 type Case = {
   id: ShortcutActionId;
   arrange: (user: User) => Promise<void>;
-  fire: (user: User) => Promise<void> | void;
+  fire: (user: User) => unknown;
   line: RegExp;
   // An observable effect of the action itself, checked first so a red test fails on the missing
   // log line - not on a shortcut that never fired.
