@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { log } from "@/lib/logging/log";
 import {
   DEFAULT_SETTINGS,
   type Settings,
@@ -14,7 +15,6 @@ import {
   type ThemeColors,
   type ThemeMode,
 } from "@/lib/settings/settings";
-import { log } from "@/lib/logging/log";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 import { resolveShortcuts, safeNormalize } from "@/lib/shortcuts/resolve";
 

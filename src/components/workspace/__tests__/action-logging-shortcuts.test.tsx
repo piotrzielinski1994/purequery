@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   renderApp,
@@ -20,7 +21,6 @@ import {
   SHORTCUT_ACTIONS,
   type ShortcutActionId,
 } from "@/lib/shortcuts/registry";
-import { toast } from "sonner";
 import { executeSql, fetchTable } from "@/lib/tauri";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 import {
@@ -104,8 +104,12 @@ async function tableScene() {
 // The table scene plus a back-history entry (users -> orders).
 async function historyScene(user: User) {
   await tableScene();
-  await user.click(screen.getByRole("button", { name: "probe: navigate to orders" }));
-  await waitFor(() => expect(tab("orders")).toHaveAttribute("aria-selected", "true"));
+  await user.click(
+    screen.getByRole("button", { name: "probe: navigate to orders" }),
+  );
+  await waitFor(() =>
+    expect(tab("orders")).toHaveAttribute("aria-selected", "true"),
+  );
 }
 
 // app_db's SQL tab active (the split view with a live editor).
@@ -133,7 +137,8 @@ function treeOrder(): string[] {
 const isBefore = (first: string, second: string) =>
   treeOrder().indexOf(first) < treeOrder().indexOf(second);
 const row = (name: string) => screen.getByRole("treeitem", { name });
-const gridRow = (text: string) => screen.getByText(text).closest("tr") as HTMLElement;
+const gridRow = (text: string) =>
+  screen.getByText(text).closest("tr") as HTMLElement;
 
 function editorContent(): HTMLElement | null {
   return document.querySelector<HTMLElement>("#content .cm-content");
@@ -191,7 +196,9 @@ const CASES: Case[] = [
     arrange: async () => {
       render(
         <QueryWrapper>
-          <SettingsProvider store={createInMemorySettingsStore({ ...DEFAULT_SETTINGS })}>
+          <SettingsProvider
+            store={createInMemorySettingsStore({ ...DEFAULT_SETTINGS })}
+          >
             <WorkspaceLoader
               fs={createInMemoryWorkspaceFs({})}
               picker={{ pick }}
@@ -227,25 +234,29 @@ const CASES: Case[] = [
     arrange: tableScene,
     fire: () => press({ key: "b", ctrlKey: true }),
     line: /^layout: sidebar visible=false\b/,
-    effect: () => expect(screen.queryByRole("tree", { name: /navigator/i })).toBeNull(),
+    effect: () =>
+      expect(screen.queryByRole("tree", { name: /navigator/i })).toBeNull(),
   },
   {
     id: "toggle-console",
     arrange: tableScene,
     fire: () => press({ key: "j", ctrlKey: true }),
     line: /^layout: console visible=false\b/,
-    effect: () => expect(screen.queryByRole("region", { name: /console/i })).toBeNull(),
+    effect: () =>
+      expect(screen.queryByRole("region", { name: /console/i })).toBeNull(),
   },
   {
     id: "panel-expand",
     arrange: treeScene,
-    fire: (user) => focusRowAndType(user, "prod", "{Control>}{Alt>}={/Alt}{/Control}"),
+    fire: (user) =>
+      focusRowAndType(user, "prod", "{Control>}{Alt>}={/Alt}{/Control}"),
     line: /^layout: panel resize group=\S+ delta=\S+/,
   },
   {
     id: "panel-shrink",
     arrange: treeScene,
-    fire: (user) => focusRowAndType(user, "prod", "{Control>}{Alt>}-{/Alt}{/Control}"),
+    fire: (user) =>
+      focusRowAndType(user, "prod", "{Control>}{Alt>}-{/Alt}{/Control}"),
     line: /^layout: panel resize group=\S+ delta=\S+/,
   },
   {
@@ -267,14 +278,16 @@ const CASES: Case[] = [
     arrange: tableScene,
     fire: () => press({ key: "Tab", ctrlKey: true }),
     line: /^tab: next\b/,
-    effect: () => expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
+    effect: () =>
+      expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
   },
   {
     id: "prev-tab",
     arrange: tableScene,
     fire: () => press({ key: "Tab", ctrlKey: true, shiftKey: true }),
     line: /^tab: prev\b/,
-    effect: () => expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
+    effect: () =>
+      expect(tab("app_db")).toHaveAttribute("aria-selected", "true"),
   },
   {
     id: "nav-back",
@@ -288,25 +301,30 @@ const CASES: Case[] = [
     arrange: async (user) => {
       await historyScene(user);
       await user.click(screen.getByRole("button", { name: "probe: go back" }));
-      await waitFor(() => expect(tab("users")).toHaveAttribute("aria-selected", "true"));
+      await waitFor(() =>
+        expect(tab("users")).toHaveAttribute("aria-selected", "true"),
+      );
     },
     fire: () => press({ key: "]", ctrlKey: true }),
     line: /^nav: forward\b/,
-    effect: () => expect(tab("orders")).toHaveAttribute("aria-selected", "true"),
+    effect: () =>
+      expect(tab("orders")).toHaveAttribute("aria-selected", "true"),
   },
   {
     id: "close-tab",
     arrange: tableScene,
     fire: () => press({ key: "w", ctrlKey: true }),
     line: /^tab: close node_id=tbl-users\b/,
-    effect: () => expect(screen.queryByRole("tab", { name: "users" })).toBeNull(),
+    effect: () =>
+      expect(screen.queryByRole("tab", { name: "users" })).toBeNull(),
   },
   {
     id: "close-other-tabs",
     arrange: tableScene,
     fire: () => press({ key: "w", ctrlKey: true, altKey: true }),
     line: /^tab: close others keep_id=tbl-users\b/,
-    effect: () => expect(screen.queryByRole("tab", { name: "app_db" })).toBeNull(),
+    effect: () =>
+      expect(screen.queryByRole("tab", { name: "app_db" })).toBeNull(),
   },
   {
     id: "toggle-record-view",
@@ -318,14 +336,22 @@ const CASES: Case[] = [
     id: "toggle-json-view",
     arrange: tableScene,
     fire: () =>
-      fireEvent.keyDown(document.body, { key: "j", ctrlKey: true, shiftKey: true }),
+      fireEvent.keyDown(document.body, {
+        key: "j",
+        ctrlKey: true,
+        shiftKey: true,
+      }),
     line: /^table: json view (on|off)\b/,
   },
   {
     id: "toggle-structure-view",
     arrange: tableScene,
     fire: () =>
-      fireEvent.keyDown(document.body, { key: "i", ctrlKey: true, shiftKey: true }),
+      fireEvent.keyDown(document.body, {
+        key: "i",
+        ctrlKey: true,
+        shiftKey: true,
+      }),
     line: /^table: structure view (on|off)\b/,
   },
   {
@@ -345,7 +371,8 @@ const CASES: Case[] = [
     arrange: tableScene,
     fire: () => fireEvent.keyDown(document.body, { key: "r", ctrlKey: true }),
     line: /^table: refresh table_id=tbl-users\b/,
-    effect: () => expect(vi.mocked(fetchTable).mock.calls.length).toBeGreaterThan(1),
+    effect: () =>
+      expect(vi.mocked(fetchTable).mock.calls.length).toBeGreaterThan(1),
   },
   {
     id: "delete-rows",
@@ -356,7 +383,8 @@ const CASES: Case[] = [
       await user.keyboard("{Backspace}");
     },
     line: /^table: stage kind=delete\b/,
-    effect: () => expect(gridRow("Ada").className).toMatch(/line-through|opacity/),
+    effect: () =>
+      expect(gridRow("Ada").className).toMatch(/line-through|opacity/),
   },
   {
     id: "delete-nodes",
@@ -428,7 +456,8 @@ const CASES: Case[] = [
     arrange: treeScene,
     fire: (user) => focusRowAndType(user, "prod", "{ArrowLeft}"),
     line: /^tree: (expand|collapse) node_id=folder-prod\b/,
-    effect: () => expect(screen.queryByRole("treeitem", { name: "team" })).toBeNull(),
+    effect: () =>
+      expect(screen.queryByRole("treeitem", { name: "team" })).toBeNull(),
   },
   {
     id: "tree-activate",
@@ -447,14 +476,16 @@ const CASES: Case[] = [
   {
     id: "tree-extend-down",
     arrange: treeScene,
-    fire: (user) => focusRowAndType(user, "prod", "{Shift>}{ArrowDown}{/Shift}"),
+    fire: (user) =>
+      focusRowAndType(user, "prod", "{Shift>}{ArrowDown}{/Shift}"),
     line: /^tree: select node_id=folder-team mode=range\b/,
     effect: () => expect(row("team")).toHaveAttribute("aria-selected", "true"),
   },
   {
     id: "tree-move-up",
     arrange: treeScene,
-    fire: (user) => focusRowAndType(user, "scratch_db", "{Alt>}{ArrowUp}{/Alt}"),
+    fire: (user) =>
+      focusRowAndType(user, "scratch_db", "{Alt>}{ArrowUp}{/Alt}"),
     line: /^tree: move node_id=db-scratch\b/,
     effect: () => expect(isBefore("scratch_db", "staging")).toBe(true),
   },
@@ -474,7 +505,8 @@ const CASES: Case[] = [
   {
     id: "tree-nest",
     arrange: treeScene,
-    fire: (user) => focusRowAndType(user, "staging", "{Alt>}{ArrowRight}{/Alt}"),
+    fire: (user) =>
+      focusRowAndType(user, "staging", "{Alt>}{ArrowRight}{/Alt}"),
     line: /^tree: move node_id=folder-staging\b/,
   },
   {
@@ -482,7 +514,10 @@ const CASES: Case[] = [
     arrange: treeScene,
     fire: (user) => focusRowAndType(user, "staging", "{Shift>}{F10}{/Shift}"),
     line: /^tree: context menu\b/,
-    effect: () => expect(screen.getByRole("menuitem", { name: /rename/i })).toBeInTheDocument(),
+    effect: () =>
+      expect(
+        screen.getByRole("menuitem", { name: /rename/i }),
+      ).toBeInTheDocument(),
   },
 ];
 
@@ -498,7 +533,9 @@ describe("shortcut action logging", () => {
   // AC-014, AC-010, TC-016, TC-011 - behavior: firing each binding in its scope writes exactly one
   // line naming the action, with an allowed area prefix. The table is keyed off the registry, so a
   // registry action without a case fails here rather than going untested.
-  it.each(SHORTCUT_ACTIONS.map((action) => [action.id, caseFor(action.id)] as const))(
+  it.each(
+    SHORTCUT_ACTIONS.map((action) => [action.id, caseFor(action.id)] as const),
+  )(
     "should write one line naming the action if the %s shortcut fires",
     async (_id, testCase) => {
       const user = userEvent.setup();

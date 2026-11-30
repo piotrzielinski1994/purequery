@@ -79,9 +79,9 @@ describe("facade lines in the Console panel", () => {
     const logTexts = within(consoleRegion())
       .queryAllByRole("listitem")
       .map((li) => li.textContent ?? "");
-    expect(logTexts.some((text) => text.includes("tree: rename node_id=n1"))).toBe(
-      true,
-    );
+    expect(
+      logTexts.some((text) => text.includes("tree: rename node_id=n1")),
+    ).toBe(true);
 
     await user.click(screen.getByRole("tab", { name: /^console/i }));
     expect(consoleRegion()).not.toHaveTextContent("tree: rename node_id=n1");

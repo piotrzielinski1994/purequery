@@ -75,7 +75,8 @@ export function linesMatching(
 ): CapturedLine[] {
   return captured.filter(
     (line) =>
-      pattern.test(line.message) && (level === undefined || line.level === level),
+      pattern.test(line.message) &&
+      (level === undefined || line.level === level),
   );
 }
 

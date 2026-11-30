@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -55,7 +50,9 @@ async function reachTableWithHistory(user: User) {
   renderApp({ openTabIds: ["db-app", "tbl-users"], activeTabId: "tbl-users" });
   await waitForShell();
   await screen.findByText("Ada");
-  await user.click(screen.getByRole("button", { name: "probe: navigate to orders" }));
+  await user.click(
+    screen.getByRole("button", { name: "probe: navigate to orders" }),
+  );
   await waitFor(() =>
     expect(screen.getByRole("tab", { name: "orders" })).toHaveAttribute(
       "aria-selected",
@@ -111,7 +108,8 @@ describe("palette command logging", () => {
         ).toHaveLength(1),
       );
     },
-  );});
+  );
+});
 
 describe("one line per action across triggers", () => {
   // AC-014, TC-015 - behavior: closing a tab via the shortcut, the palette and the tab context menu
@@ -133,7 +131,9 @@ describe("one line per action across triggers", () => {
     const dialog = await openPalette();
     await user.click(within(dialog).getByText("Close tab"));
     await waitFor(() =>
-      expect(screen.getAllByRole("tab", { name: /^(app_db|admin_db|users)$/ })).toHaveLength(2),
+      expect(
+        screen.getAllByRole("tab", { name: /^(app_db|admin_db|users)$/ }),
+      ).toHaveLength(2),
     );
 
     const [remaining] = screen.getAllByRole("tab", {
@@ -142,7 +142,9 @@ describe("one line per action across triggers", () => {
     fireEvent.contextMenu(remaining);
     await user.click(await screen.findByRole("menuitem", { name: /^close$/i }));
     await waitFor(() =>
-      expect(screen.getAllByRole("tab", { name: /^(app_db|admin_db|users)$/ })).toHaveLength(1),
+      expect(
+        screen.getAllByRole("tab", { name: /^(app_db|admin_db|users)$/ }),
+      ).toHaveLength(1),
     );
 
     const closeLines = linesMatching(/^tab: close node_id=\S+/);

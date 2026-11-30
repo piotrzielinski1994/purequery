@@ -56,7 +56,10 @@ function TreeProbe() {
       >
         rename staging
       </button>
-      <button type="button" onClick={() => renameNode(MY_DB_ID, "Prod Primary")}>
+      <button
+        type="button"
+        onClick={() => renameNode(MY_DB_ID, "Prod Primary")}
+      >
         rename my db
       </button>
       <button type="button" onClick={() => renameNode(MY_DB_ID, "   ")}>
@@ -109,9 +112,15 @@ describe("tree action logging", () => {
     await user.click(screen.getByRole("button", { name: "move scratch" }));
     await user.click(screen.getByRole("button", { name: "delete three" }));
 
-    expect(linesMatching(/^tree: create folder folder_id=\S+/, "info")).toHaveLength(1);
-    expect(linesMatching(/^tree: rename \w+_id=folder-staging\b/, "info")).toHaveLength(1);
-    expect(linesMatching(/^tree: move node_id=db-scratch\b/, "info")).toHaveLength(1);
+    expect(
+      linesMatching(/^tree: create folder folder_id=\S+/, "info"),
+    ).toHaveLength(1);
+    expect(
+      linesMatching(/^tree: rename \w+_id=folder-staging\b/, "info"),
+    ).toHaveLength(1);
+    expect(
+      linesMatching(/^tree: move node_id=db-scratch\b/, "info"),
+    ).toHaveLength(1);
     expect(linesMatching(/^tree: delete count=3\b/, "info")).toHaveLength(1);
     expect(linesMatching(/^tree: /, "info")).toHaveLength(4);
   });
@@ -142,7 +151,9 @@ describe("tree action logging", () => {
     const user = userEvent.setup();
     renderProbe();
 
-    await user.click(screen.getByRole("button", { name: "blank rename my db" }));
+    await user.click(
+      screen.getByRole("button", { name: "blank rename my db" }),
+    );
     expect(linesMatching(/^tree: rename /)).toHaveLength(0);
 
     await user.click(screen.getByRole("button", { name: "rename my db" }));

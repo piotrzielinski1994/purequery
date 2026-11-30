@@ -163,9 +163,14 @@ async fn fetch_table(
         )
         .await
     };
-    log_db_outcome(log::Level::Debug, "fetch_table", &fields, started, &result, |rows| {
-        format!("rows={}", rows.rows.len())
-    });
+    log_db_outcome(
+        log::Level::Debug,
+        "fetch_table",
+        &fields,
+        started,
+        &result,
+        |rows| format!("rows={}", rows.rows.len()),
+    );
     result
 }
 
@@ -192,10 +197,9 @@ fn log_db_outcome<T>(
             "{}",
             logging::format_db_ok(command, fields, &detail(value), ms)
         ),
-        Err(error) if !logging::is_cancel_sentinel(error) => log::error!(
-            "{}",
-            logging::format_db_err(command, fields, ms, error)
-        ),
+        Err(error) if !logging::is_cancel_sentinel(error) => {
+            log::error!("{}", logging::format_db_err(command, fields, ms, error))
+        }
         Err(_) => {}
     }
 }
@@ -223,9 +227,14 @@ async fn count_table(
     } else {
         count_table_rows(connection_id, schema, table, filter).await
     };
-    log_db_outcome(log::Level::Info, "count_table", &fields, started, &result, |count| {
-        format!("count={count}")
-    });
+    log_db_outcome(
+        log::Level::Info,
+        "count_table",
+        &fields,
+        started,
+        &result,
+        |count| format!("count={count}"),
+    );
     result
 }
 
@@ -345,9 +354,14 @@ async fn fetch_schema(connection_id: String) -> Result<Vec<TableSchema>, String>
     } else {
         fetch_schema_db(connection_id).await
     };
-    log_db_outcome(log::Level::Info, "fetch_schema", &fields, started, &result, |tables| {
-        format!("tables={}", tables.len())
-    });
+    log_db_outcome(
+        log::Level::Info,
+        "fetch_schema",
+        &fields,
+        started,
+        &result,
+        |tables| format!("tables={}", tables.len()),
+    );
     result
 }
 

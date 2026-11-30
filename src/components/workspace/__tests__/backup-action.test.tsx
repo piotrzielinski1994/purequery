@@ -178,9 +178,9 @@ describe("database row Backup logging (STACK-F1)", () => {
     await user.click(menuItem(/^backup/i));
 
     await waitFor(() =>
-      expect(linesMatching(/^backup: .*connection refused/, "error")).toHaveLength(
-        1,
-      ),
+      expect(
+        linesMatching(/^backup: .*connection refused/, "error"),
+      ).toHaveLength(1),
     );
     expectAreaPrefixed();
   });

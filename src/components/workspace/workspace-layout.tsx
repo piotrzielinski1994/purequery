@@ -116,9 +116,7 @@ export function WorkspaceLayout({
       if (handle === null) {
         return;
       }
-      log.info(
-        `layout: panel resize group=${target.group} delta=${deltaPct}`,
-      );
+      log.info(`layout: panel resize group=${target.group} delta=${deltaPct}`);
       handle.setLayout(stepLayout(handle.getLayout(), target, deltaPct));
     },
     [isPaletteOpen, paletteResizeTarget, pointerTarget, getPanelGroup],
