@@ -20,7 +20,7 @@ import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { openContextMenuOnKey } from "@/components/workspace/tree-nav";
 import { useWorkspace } from "@/components/workspace/workspace-context";
-import { log } from "@/lib/logging/log";
+import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -50,10 +50,16 @@ function ManualCommitControls({ databaseId }: { databaseId: string }) {
 
   const statements = txStatements.get(databaseId) ?? [];
 
-  const finish = async (run: (id: string) => Promise<void>, verb: string) => {
+  const finish = async (
+    run: (id: string) => Promise<void>,
+    verb: string,
+    action: "commit" | "rollback",
+  ) => {
+    log.info(`sql: ${action} database_id=${databaseId}`);
     try {
       await run(databaseId);
     } catch (error) {
+      logError(`sql: ${action} failed database_id=${databaseId}`, error);
       toast.error(error instanceof Error ? error.message : String(error));
       return;
     }
@@ -75,7 +81,7 @@ function ManualCommitControls({ databaseId }: { databaseId: string }) {
       <Button
         size="sm"
         variant="outline"
-        onClick={() => finish(rollbackTransaction, "Rolled back")}
+        onClick={() => finish(rollbackTransaction, "Rolled back", "rollback")}
       >
         Rollback
       </Button>
@@ -111,7 +117,7 @@ function ManualCommitControls({ databaseId }: { databaseId: string }) {
             <Button
               onClick={() => {
                 setIsCommitOpen(false);
-                void finish(commitTransaction, "Committed");
+                void finish(commitTransaction, "Committed", "commit");
               }}
             >
               Commit
