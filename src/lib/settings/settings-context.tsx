@@ -14,6 +14,7 @@ import {
   type ThemeColors,
   type ThemeMode,
 } from "@/lib/settings/settings";
+import { log } from "@/lib/logging/log";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 import { resolveShortcuts, safeNormalize } from "@/lib/shortcuts/resolve";
 
@@ -112,21 +113,29 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
   );
 
   const saveThemeMode = useCallback(
-    (mode: ThemeMode) =>
-      update((base) => ({ ...base, theme: { ...base.theme, mode } })),
+    (mode: ThemeMode) => {
+      log.info(`settings: theme mode=${mode}`);
+      update((base) => ({ ...base, theme: { ...base.theme, mode } }));
+    },
     [update],
   );
 
   const saveThemeColors = useCallback(
-    (colors: ThemeColors) =>
-      update((base) => ({ ...base, theme: { ...base.theme, colors } })),
+    (colors: ThemeColors) => {
+      log.debug("settings: theme colors");
+      update((base) => ({ ...base, theme: { ...base.theme, colors } }));
+    },
     [update],
   );
 
   // Seed from the RESOLVED list (not the raw override) so the first edit to an
   // action still on its default carries that default forward instead of dropping it.
   const addShortcut = useCallback(
-    (id: ShortcutActionId, hotkey: string) =>
+    (id: ShortcutActionId, hotkey: string) => {
+      const combo = safeNormalize(hotkey);
+      if (combo !== null) {
+        log.info(`shortcuts: add action=${id} combo=${combo}`);
+      }
       update((base) => {
         const normalized = safeNormalize(hotkey);
         if (normalized === null) {
@@ -140,12 +149,16 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
           ...base,
           shortcuts: { ...base.shortcuts, [id]: [...current, normalized] },
         };
-      }),
+      });
+    },
     [update],
   );
 
   const removeShortcut = useCallback(
-    (id: ShortcutActionId, hotkey: string) =>
+    (id: ShortcutActionId, hotkey: string) => {
+      log.info(
+        `shortcuts: remove action=${id} combo=${safeNormalize(hotkey) ?? hotkey}`,
+      );
       update((base) => {
         const normalized = safeNormalize(hotkey) ?? hotkey;
         const current = resolveShortcuts(base.shortcuts)[id];
@@ -156,12 +169,17 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
             [id]: current.filter((binding) => binding !== normalized),
           },
         };
-      }),
+      });
+    },
     [update],
   );
 
   const replaceShortcut = useCallback(
-    (id: ShortcutActionId, oldHotkey: string, newHotkey: string) =>
+    (id: ShortcutActionId, oldHotkey: string, newHotkey: string) => {
+      const combo = safeNormalize(newHotkey);
+      if (combo !== null) {
+        log.info(`shortcuts: rebind action=${id} combo=${combo}`);
+      }
       update((base) => {
         const normalizedNew = safeNormalize(newHotkey);
         if (normalizedNew === null) {
@@ -184,18 +202,21 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
             ),
           },
         };
-      }),
+      });
+    },
     [update],
   );
 
   const resetShortcut = useCallback(
-    (id: ShortcutActionId) =>
+    (id: ShortcutActionId) => {
+      log.info(`shortcuts: reset action=${id}`);
       update((base) => ({
         ...base,
         shortcuts: Object.fromEntries(
           Object.entries(base.shortcuts).filter(([key]) => key !== id),
         ),
-      })),
+      }));
+    },
     [update],
   );
 
@@ -206,12 +227,16 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
   );
 
   const saveRowLimit = useCallback(
-    (rowLimit: number) =>
+    (rowLimit: number) => {
+      if (Number.isInteger(rowLimit) && rowLimit > 0) {
+        log.info(`settings: row limit value=${rowLimit}`);
+      }
       update((base) =>
         Number.isInteger(rowLimit) && rowLimit > 0
           ? { ...base, rowLimit }
           : base,
-      ),
+      );
+    },
     [update],
   );
 
