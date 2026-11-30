@@ -1,5 +1,6 @@
 import { toResult } from "@pziel/pureui";
 import { toast } from "sonner";
+import { log, logError } from "@/lib/logging/log";
 import {
   cancelConnect,
   connectDatabase,
@@ -47,6 +48,7 @@ export function useConnectionActions() {
       return;
     }
     inFlightConnects.add(id);
+    log.info(`tree: connect database_id=${id}`);
     setConnectionStatus(id, "connecting");
     try {
       const result = await toResult(connectDatabase(id, config));
@@ -57,6 +59,7 @@ export function useConnectionActions() {
           return;
         }
         setConnectionStatus(id, "error");
+        logError(`tree: connect failed database_id=${id}`, result.error);
         toast.error(result.error);
         return;
       }
@@ -81,6 +84,7 @@ export function useConnectionActions() {
   };
 
   const disconnect = (id: string) => {
+    log.info(`tree: disconnect database_id=${id}`);
     void disconnectDatabase(id);
     removeConnection(id);
     setConnectionStatus(id, "idle");
