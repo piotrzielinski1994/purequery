@@ -36,6 +36,7 @@ npm install
 | --- | --- |
 | `npm start` | Run the app in development (`tauri dev`). |
 | `npm run tauri build` | Build the distributable desktop bundle. |
+| `npm run tauri:fast` | Release build without the bundle, for fast iteration. |
 
 ## Features
 
