@@ -38,6 +38,7 @@ import {
   isForeignKeyNavigable,
   navigableForeignKeys,
 } from "@/lib/workspace/foreign-key-nav";
+import { log } from "@/lib/logging/log";
 import { findMatches } from "@/lib/workspace/grid-find";
 import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type { ForeignKey, Sort, TableColumn } from "@/lib/workspace/model";
@@ -338,6 +339,7 @@ function DataGridImpl({
         return;
       }
       event.preventDefault();
+      log.info("table: find open");
       setFind((current) => current ?? { query: "", activeIndex: 0 });
     };
     window.addEventListener("keydown", onKeyDown);

@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
+import { log } from "@/lib/logging/log";
 import { createNoopLogStream, type LogStream } from "@/lib/logging/log-stream";
 import type {
   PanelGroupKey,
@@ -1130,6 +1131,7 @@ export function WorkspaceProvider({
         return;
       }
       layoutsRef.current = { ...layoutsRef.current, [group]: layout };
+      log.debug(`layout: save group=${group}`);
       const payload = persistPayloadRef.current;
       if (payload && onPersistRef.current) {
         onPersistRef.current({ ...payload, layouts: layoutsRef.current });
@@ -1175,6 +1177,7 @@ export function WorkspaceProvider({
       if (!nodesById.has(id)) {
         return;
       }
+      log.info(`tab: open node_id=${id}`);
       setOpenTabIds((current) =>
         current.includes(id) ? current : [...current, id],
       );
@@ -1182,6 +1185,9 @@ export function WorkspaceProvider({
     };
 
     const closeTab = (id: string) => {
+      if (openTabIds.includes(id)) {
+        log.info(`tab: close node_id=${id}`);
+      }
       setOpenTabIds((current) => {
         const index = current.indexOf(id);
         if (index === -1) {
@@ -1255,17 +1261,19 @@ export function WorkspaceProvider({
       setActiveTab: setActiveTabId,
       closeTab,
       closeOtherTabs: (keepId) => {
+        log.info(`tab: close others keep_id=${keepId}`);
         setOpenTabIds((current) =>
           current.includes(keepId) ? [keepId] : current,
         );
         setActiveTabId((active) => (active === keepId ? active : keepId));
       },
       closeAllTabs: () => {
+        log.info(`tab: close all count=${openTabIds.length}`);
         setOpenTabIds([]);
         setActiveTabId(null);
       },
       setDatabaseTab: setActiveDatabaseTab,
-      newTab: () => {},
+      newTab: () => log.info("tab: new"),
       addDatabase: (parentId) => {
         const id = crypto.randomUUID();
         setTree((current) =>
@@ -1384,6 +1392,7 @@ export function WorkspaceProvider({
           tableId: activeTabId ?? "",
           filter: (activeTabId && tableFilters.get(activeTabId)) || "",
         };
+        log.info(`nav: follow fk table_id=${target.tableId}`);
         setNavHistory((current) => pushNavigation(current, from, target));
         setTableFilters((current) =>
           new Map(current).set(target.tableId, target.filter),
@@ -1396,6 +1405,7 @@ export function WorkspaceProvider({
           return;
         }
         const entry = currentEntry(next);
+        log.info(`nav: back table_id=${entry?.tableId ?? ""}`);
         setNavHistory(next);
         if (entry) {
           setTableFilters((current) =>
@@ -1410,6 +1420,7 @@ export function WorkspaceProvider({
           return;
         }
         const entry = currentEntry(next);
+        log.info(`nav: forward table_id=${entry?.tableId ?? ""}`);
         setNavHistory(next);
         if (entry) {
           setTableFilters((current) =>
@@ -1535,10 +1546,14 @@ export function WorkspaceProvider({
       addHistoryEntry,
       clearHistory,
       splitOrientation,
-      toggleSplitOrientation: () =>
+      toggleSplitOrientation: () => {
+        log.info(
+          `layout: split orientation=${splitOrientation === "horizontal" ? "vertical" : "horizontal"}`,
+        );
         setSplitOrientation((current) =>
           current === "horizontal" ? "vertical" : "horizontal",
-        ),
+        );
+      },
       layouts: layoutsSeed,
       saveLayout,
       registerPanelGroup,
@@ -1602,17 +1617,21 @@ export function WorkspaceProvider({
       // Toggling visible moves focus into the panel (arrows work immediately);
       // toggling hidden returns focus to the content area so it never sticks on the
       // unmounted panel.
-      toggleSidebar: () =>
+      toggleSidebar: () => {
+        log.info(`layout: sidebar visible=${!isSidebarVisible}`);
         setIsSidebarVisible((current) => {
           setPendingPanelFocus(current ? "content" : "sidebar");
           return !current;
-        }),
+        });
+      },
       isConsoleVisible,
-      toggleConsole: () =>
+      toggleConsole: () => {
+        log.info(`layout: console visible=${!isConsoleVisible}`);
         setIsConsoleVisible((current) => {
           setPendingPanelFocus(current ? "content" : "console");
           return !current;
-        }),
+        });
+      },
       pendingPanelFocus,
       requestPanelFocus: (target) => setPendingPanelFocus(target),
       consumePanelFocus: () => setPendingPanelFocus(null),
@@ -1623,7 +1642,10 @@ export function WorkspaceProvider({
   const jsonViewValue = useMemo<JsonViewContextValue>(
     () => ({
       isJsonView,
-      toggleJsonView: () => setIsJsonView((current) => !current),
+      toggleJsonView: () => {
+        log.info(`table: json view ${isJsonView ? "off" : "on"}`);
+        setIsJsonView((current) => !current);
+      },
     }),
     [isJsonView],
   );
@@ -1631,7 +1653,10 @@ export function WorkspaceProvider({
   const structureViewValue = useMemo<StructureViewContextValue>(
     () => ({
       isStructureView,
-      toggleStructureView: () => setIsStructureView((current) => !current),
+      toggleStructureView: () => {
+        log.info(`table: structure view ${isStructureView ? "off" : "on"}`);
+        setIsStructureView((current) => !current);
+      },
     }),
     [isStructureView],
   );
@@ -1639,7 +1664,10 @@ export function WorkspaceProvider({
   const mockDataValue = useMemo<MockDataContextValue>(
     () => ({
       isMockDataOpen,
-      openMockData: () => setIsMockDataOpen(true),
+      openMockData: () => {
+        log.info("mock: open");
+        setIsMockDataOpen(true);
+      },
       closeMockData: () => setIsMockDataOpen(false),
     }),
     [isMockDataOpen],
@@ -1648,7 +1676,10 @@ export function WorkspaceProvider({
   const quickOpenValue = useMemo<QuickOpenContextValue>(
     () => ({
       isQuickOpenOpen,
-      openQuickOpen: () => setIsQuickOpenOpen(true),
+      openQuickOpen: () => {
+        log.info("palette: quick open");
+        setIsQuickOpenOpen(true);
+      },
       closeQuickOpen: () => setIsQuickOpenOpen(false),
     }),
     [isQuickOpenOpen],

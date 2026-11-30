@@ -20,6 +20,7 @@ import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { openContextMenuOnKey } from "@/components/workspace/tree-nav";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -182,7 +183,10 @@ export function ContentHeader() {
           return null;
         }
         return (
-          <ContextMenu key={id}>
+          <ContextMenu
+            key={id}
+            onOpenChange={(open) => open && log.info("tab: context menu")}
+          >
             <ContextMenuTrigger asChild>
               <Tab
                 isActive={id === activeTabId}

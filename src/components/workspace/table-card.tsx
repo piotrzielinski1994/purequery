@@ -50,6 +50,7 @@ import {
   useWorkspace,
 } from "@/components/workspace/workspace-context";
 import type { ExportFormat } from "@/lib/export-file";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -326,11 +327,12 @@ function TableView({
         return;
       }
       event.preventDefault();
+      log.info(`table: record view ${isRecordView ? "off" : "on"}`);
       setIsRecordView((current) => !current);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcuts]);
+  }, [shortcuts, isRecordView]);
 
   useEffect(() => {
     const jsonViewBinding = resolveShortcuts(shortcuts)["toggle-json-view"];
@@ -1511,6 +1513,7 @@ export function TableCard() {
     if (!tableId) {
       return;
     }
+    log.info(`table: refresh table_id=${tableId}`);
     queryClient.invalidateQueries({ queryKey: ["table-rows", tableId] });
     queryClient.invalidateQueries({ queryKey: ["table-count", tableId] });
     queryClient.invalidateQueries({ queryKey: ["table-structure", tableId] });
@@ -1533,6 +1536,7 @@ export function TableCard() {
         return;
       }
       event.preventDefault();
+      log.info(`table: refresh table_id=${tableId}`);
       queryClient.invalidateQueries({ queryKey: ["table-rows", tableId] });
       queryClient.invalidateQueries({ queryKey: ["table-count", tableId] });
       queryClient.invalidateQueries({ queryKey: ["table-structure", tableId] });

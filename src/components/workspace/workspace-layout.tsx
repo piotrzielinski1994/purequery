@@ -21,6 +21,7 @@ import {
   useQuickOpen,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
@@ -96,6 +97,7 @@ export function WorkspaceLayout({
   const [paletteResizeTarget, setPaletteResizeTarget] =
     useState<PanelResizeTarget<"workspace" | "main"> | null>(null);
   const openPalette = useCallback(() => {
+    log.info("palette: open");
     setPaletteResizeTarget(
       resolveFocusedPanel(document.activeElement) ?? pointerTarget,
     );
@@ -114,6 +116,9 @@ export function WorkspaceLayout({
       if (handle === null) {
         return;
       }
+      log.info(
+        `layout: panel resize group=${target.group} delta=${deltaPct}`,
+      );
       handle.setLayout(stepLayout(handle.getLayout(), target, deltaPct));
     },
     [isPaletteOpen, paletteResizeTarget, pointerTarget, getPanelGroup],
@@ -126,6 +131,7 @@ export function WorkspaceLayout({
   // tab; a disconnected database connects + expands (its tables then populate); a folder (absent from
   // nodesById, which indexes only databases + tables) is revealed (selected + expanded).
   const selectQuickOpen = (id: string) => {
+    log.info(`nav: quick open node_id=${id}`);
     const node = nodesById.get(id) ?? null;
     const target = quickOpenTarget(node, connections.has(id));
     if (target.kind === "open") {
@@ -165,6 +171,7 @@ export function WorkspaceLayout({
         activeTabId !== null ? openTabIds.indexOf(activeTabId) : -1;
       const length = openTabIds.length;
       const next = (((current + step) % length) + length) % length;
+      log.info(step > 0 ? "tab: next" : "tab: prev");
       setActiveTab(openTabIds[next]);
     };
     // global + tab scopes both dispatch off the document/window keydown; their

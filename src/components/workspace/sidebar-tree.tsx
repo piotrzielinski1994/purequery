@@ -38,6 +38,7 @@ import {
   useChrome,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -117,9 +118,11 @@ export function SidebarTree() {
         const selected = [...selectedIds]
           .map((id) => findNode(tree, id))
           .filter((found): found is TreeNode => found !== null);
+        log.info(`tree: delete requested count=${selected.length}`);
         setPendingDelete(selected);
         return;
       }
+      log.info("tree: delete requested count=1");
       setPendingDelete([node]);
     },
     [selectedIds, tree],
@@ -144,6 +147,7 @@ export function SidebarTree() {
         return;
       }
       event.preventDefault();
+      log.info(`tree: delete requested count=${selected.length}`);
       setPendingDelete(selected);
     };
     window.addEventListener("keydown", onKeyDown);
@@ -357,6 +361,7 @@ export function SidebarTree() {
                     role="tree"
                     aria-label="Navigator"
                     className="min-h-40"
+                    onContextMenu={() => log.info("tree: context menu")}
                     // A plain left-click on the empty area clears the selection.
                     onClick={(event) => {
                       if (event.target === event.currentTarget) {
