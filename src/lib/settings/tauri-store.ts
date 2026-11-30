@@ -1,5 +1,5 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { logMessage } from "@/lib/logging/tauri-log-sink";
+import { log } from "@/lib/logging/log";
 import {
   DEFAULT_SETTINGS,
   mergeSettings,
@@ -68,6 +68,6 @@ async function persist(
     .set(key, value)
     .then(() => store.save())
     .catch((error) => {
-      logMessage("warn", `Failed to persist ${key}: ${String(error)}`);
+      log.warn(`Failed to persist ${key}: ${String(error)}`);
     });
 }
