@@ -2,8 +2,8 @@ import { type FolderPicker, matchesAny } from "@pziel/pureui";
 import { useCallback, useEffect, useState } from "react";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { WorkspaceLayout } from "@/components/workspace/workspace-layout";
+import { log } from "@/lib/logging/log";
 import type { LogStream } from "@/lib/logging/log-stream";
-import { logMessage } from "@/lib/logging/tauri-log-sink";
 import type { Settings } from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -56,7 +56,7 @@ export function WorkspaceLoader({
         return;
       }
       if (!read.ok) {
-        logMessage("error", `workspace read failed: ${read.error}`);
+        log.error(`workspace read failed: ${read.error}`);
         setState({
           status: "loaded",
           tree: [],
@@ -66,8 +66,7 @@ export function WorkspaceLoader({
       }
       const parsed = deserialize(read.files);
       if (!parsed.ok) {
-        logMessage(
-          "error",
+        log.error(
           `workspace deserialize failed: ${parsed.error} (read ${Object.keys(read.files).length} files)`,
         );
         setState({
@@ -79,8 +78,7 @@ export function WorkspaceLoader({
         });
         return;
       }
-      logMessage(
-        "info",
+      log.info(
         `workspace loaded: ${parsed.tree.length} root nodes from ${workspacePath}`,
       );
       setState({
@@ -98,9 +96,12 @@ export function WorkspaceLoader({
 
   const openWorkspace = useCallback(() => {
     picker.pick().then((path) => {
-      if (path !== null) {
-        saveWorkspacePath(path);
+      if (path === null) {
+        log.info("workspace: open folder cancelled");
+        return;
       }
+      log.info(`workspace: open folder picked path=${path}`);
+      saveWorkspacePath(path);
     });
   }, [picker, saveWorkspacePath]);
 
