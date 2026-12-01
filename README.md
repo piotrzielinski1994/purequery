@@ -83,5 +83,15 @@ minisign keypair whose public half is baked into `tauri.conf.json`
 first updater-enabled release - a build already installed predating the updater
 must be upgraded by a manual download once.
 
+Updates download a delta patch when they can. After the build, the Release
+workflow diffs each new updater artifact against the one the previous published
+release lists for the same platform key and uploads the patches plus a
+`deltas.json` into the draft release. The app applies the patch to its cached
+copy of the artifact it installed last, checks the patch hash, the result hash
+and the minisign signature, and installs it. Any miss or failed check falls back
+to the full download. An install caches its first artifact on its first in-app
+update with this feature, so the first patch download comes on the second
+in-app update.
+
 UI conventions (no rounded corners, 1px dividers, density, etc.) live in
 [docs/design.md](docs/design.md).
