@@ -1,5 +1,9 @@
-import type { UpdateControllerDeps } from "@pziel/pureui";
+import type { UpdateController } from "@pziel/pureui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createDeltaUpdateController,
+  type DeltaUpdateDeps,
+} from "@/lib/updater/delta-controller";
 import { withUpdateLogging } from "@/lib/updater/update-logging";
 import {
   clearLogLines,
@@ -23,14 +27,17 @@ describe("withUpdateLogging", () => {
     const downloadAndInstall = vi.fn(() =>
       Promise.reject(new Error("signature mismatch")),
     );
-    const deps: UpdateControllerDeps = {
+    const controller: UpdateController = {
       check: vi.fn(() =>
-        Promise.resolve({ version: "1.2.3", downloadAndInstall }),
+        Promise.resolve({
+          version: "1.2.3",
+          downloadAndInstall,
+          relaunch: vi.fn(() => Promise.resolve()),
+        }),
       ),
-      relaunch: vi.fn(() => Promise.resolve()),
     };
 
-    const logged = withUpdateLogging(deps);
+    const logged = withUpdateLogging(controller);
     const update = await logged.check();
 
     expect(update?.version).toBe("1.2.3");
@@ -48,6 +55,48 @@ describe("withUpdateLogging", () => {
     expect(
       messages.findIndex((m) => m.startsWith("update: available")),
     ).toBeLessThan(messages.indexOf(errors[0].message));
+    expectAreaPrefixed();
+  });
+
+  // TC-018, AC-013 - side-effect-contract: over the delta controller, a check, a miss-free install, a failing install and a relaunch each write today's update: line exactly once.
+  it("should write each of today's update lines once if check, install, failing install and relaunch each run once", async () => {
+    let failInstall = false;
+    let offer: { version: string } | null = null;
+    const deps: DeltaUpdateDeps = {
+      check: () => Promise.resolve(offer),
+      install: async () => {
+        if (failInstall) {
+          throw new Error("disk full");
+        }
+      },
+      relaunch: () => Promise.resolve(),
+      listenProgress: () => Promise.resolve(() => {}),
+    };
+    const logged = withUpdateLogging(createDeltaUpdateController(deps));
+
+    expect(await logged.check()).toBeNull();
+    offer = { version: "0.1.4" };
+    const update = await logged.check();
+    await update?.downloadAndInstall(() => {});
+    failInstall = true;
+    await expect(update?.downloadAndInstall(() => {})).rejects.toThrow(
+      "disk full",
+    );
+    await update?.relaunch();
+
+    expect(linesMatching(/^update: check\b/, "info")).toHaveLength(2);
+    expect(linesMatching(/^update: none\b/, "info")).toHaveLength(1);
+    expect(
+      linesMatching(/^update: available version=0\.1\.4$/, "info"),
+    ).toHaveLength(1);
+    expect(
+      linesMatching(/^update: install start version=0\.1\.4$/, "info"),
+    ).toHaveLength(2);
+    expect(
+      linesMatching(/^update: install failed\b.*disk full/, "error"),
+    ).toHaveLength(1);
+    expect(linesMatching(/^update: relaunch\b/, "info")).toHaveLength(1);
+    expect(linesMatching(/^update: /, "warn")).toHaveLength(0);
     expectAreaPrefixed();
   });
 });
