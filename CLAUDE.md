@@ -10,7 +10,7 @@ Check where the repo lives before running anything. A path under `/mnt/c/...` (p
 powershell.exe -NoProfile -Command "$env:PATH='C:\Users\pzielinski\AppData\Local\mise\shims;'+$env:PATH; cd C:\Users\pzielinski\projects\private\purestack\purequery; npm run tauri:fast"
 ```
 
-Node, npm and cargo come from mise on Windows - a bare `powershell.exe` has no PATH entry for them, hence the prepend. `purequery` has no `tauri:fast` script yet - use `npx tauri build --no-bundle` there.
+Node, npm and cargo come from mise on Windows - a bare `powershell.exe` has no PATH entry for them, hence the prepend.
 
 A build started from WSL produces a Linux binary (`src-tauri/target/release/purequery`, own settings dir under `~/.local/share/...`) - a different app the user does not run, so it never verifies their UI.
 
