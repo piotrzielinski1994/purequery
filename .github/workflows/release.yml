@@ -79,7 +79,8 @@ jobs:
         id: base
         run: |
           BASE=$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq '.[].tagName' | grep -vx "$TAG" | head -n 1 || true)
-          if [ -n "$BASE" ] && ! gh release view "$BASE" --json assets --jq '.assets[].name' | grep -qx latest.json; then
+          ASSETS=$([ -n "$BASE" ] && gh release view "$BASE" --json assets --jq '.assets[].name' || true)
+          if [ -n "$BASE" ] && ! grep -qx latest.json <<< "$ASSETS"; then
             echo "base $BASE has no latest.json"
             BASE=""
           fi
