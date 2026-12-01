@@ -1,33 +1,37 @@
-import type { UpdateControllerDeps } from "@pziel/pureui";
+import type { UpdateController } from "@pziel/pureui";
 import { log, logError } from "@/lib/logging/log";
 
-type PluginUpdate = NonNullable<
-  Awaited<ReturnType<UpdateControllerDeps["check"]>>
+type AvailableUpdate = NonNullable<
+  Awaited<ReturnType<UpdateController["check"]>>
 >;
 
-function withInstallLogging(update: PluginUpdate): PluginUpdate {
+function withInstallLogging(update: AvailableUpdate): AvailableUpdate {
   return {
     version: update.version,
-    downloadAndInstall: async (onEvent) => {
+    downloadAndInstall: async (onProgress) => {
       log.info(`update: install start version=${update.version}`);
       try {
-        await update.downloadAndInstall(onEvent);
+        await update.downloadAndInstall(onProgress);
       } catch (error) {
         logError("update: install failed", error);
         throw error;
       }
     },
+    relaunch: () => {
+      log.info("update: relaunch");
+      return update.relaunch();
+    },
   };
 }
 
 export function withUpdateLogging(
-  deps: UpdateControllerDeps,
-): UpdateControllerDeps {
+  controller: UpdateController,
+): UpdateController {
   return {
     check: async () => {
       log.info("update: check");
       try {
-        const update = await deps.check();
+        const update = await controller.check();
         if (update === null) {
           log.info("update: none");
           return null;
@@ -38,10 +42,6 @@ export function withUpdateLogging(
         logError("update: check failed", error);
         throw error;
       }
-    },
-    relaunch: () => {
-      log.info("update: relaunch");
-      return deps.relaunch();
     },
   };
 }
