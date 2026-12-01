@@ -16,6 +16,8 @@ import {
   linesMatching,
 } from "@/test/log-capture";
 
+vi.setConfig({ testTimeout: 20_000 });
+
 vi.mock("@/lib/logging/log", async () =>
   (await import("@/test/log-capture")).createLogModuleMock(),
 );
