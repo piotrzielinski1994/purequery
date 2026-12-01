@@ -1,5 +1,6 @@
 mod backup;
 mod db;
+mod delta_update;
 mod dynamo;
 mod logging;
 mod mongo;
@@ -650,7 +651,9 @@ pub fn run() {
             transaction_state,
             estimate_backup_rows,
             backup_database,
-            logging::log_message
+            logging::log_message,
+            delta_update::update_check,
+            delta_update::update_install
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
