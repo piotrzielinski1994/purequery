@@ -40,3 +40,13 @@ futures-util = "0.3"
 percent-encoding = "2"
 tokio = { version = "1", features = ["sync", "macros", "rt-multi-thread", "time", "process", "fs", "net"] }
 tokio-util = { version = "0.7", features = ["rt", "compat"] }
+qbsdiff = "1"
+sha2 = "0.10"
+minisign-verify = "0.2"
+base64 = "0.22"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+
+[dev-dependencies]
+wiremock = "0.6"
+tempfile = "3"
