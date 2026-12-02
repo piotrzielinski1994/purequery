@@ -313,6 +313,45 @@ describe("WorkspaceLoader fresh writable (TC-016)", () => {
   });
 });
 
+describe("WorkspaceLoader write failure", () => {
+  it("should log one workspace error line per failed write and toast the error if writing the workspace fails", async () => {
+    const user = userEvent.setup();
+    const fs: WorkspaceFs = {
+      readWorkspace: () =>
+        Promise.resolve({ ok: true, files: serialize(sampleTree, "Locked") }),
+      writeWorkspace: vi.fn(() =>
+        Promise.resolve({
+          ok: false as const,
+          error: "Failed to write workspace: forbidden path: /ws/locked",
+        }),
+      ),
+    };
+    renderLoader({ workspacePath: "/ws/locked", fs });
+
+    const tree = await screen.findByRole("tree", { name: /navigator/i });
+    await user.pointer({ keys: "[MouseRight>]", target: tree });
+    await user.click(
+      await screen.findByRole("menuitem", { name: /new database/i }),
+    );
+
+    await waitFor(() =>
+      expect(linesMatching(/^workspace: write failed/, "error")).toHaveLength(
+        vi.mocked(fs.writeWorkspace).mock.calls.length,
+      ),
+    );
+    const failed = linesMatching(/^workspace: write failed/, "error");
+    expect(failed.length).toBeGreaterThan(0);
+    for (const line of failed) {
+      expect(line.message).toContain("forbidden path");
+    }
+    const { toast } = await import("sonner");
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("forbidden path"),
+      expect.objectContaining({ id: "workspace-write-failed" }),
+    );
+  });
+});
+
 describe("WorkspaceLoader loaded persist (TC-015)", () => {
   // AC-007, TC-015 - side-effect-contract: editing a loaded tree writes serialize(tree) to the path
   it("should write the reconciled workspace when the loaded tree is edited", async () => {

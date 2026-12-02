@@ -45,7 +45,46 @@ async function collect(
   }
 }
 
+async function writeOnce(
+  rootPath: string,
+  files: FileMap,
+): Promise<WriteResult> {
+  const current: FileMap = {};
+  // Fresh/unreadable target: treat as empty, write everything.
+  await toResult(collect(rootPath, "", current));
+  const plan = planReconcile(current, files);
+  const written = await toResult(
+    (async (): Promise<void> => {
+      // Ensure the workspace root itself exists: a root-level file (the
+      // manifest) has no parent dir to mkdir, so a fresh/never-created
+      // rootPath would otherwise ENOENT on the first write.
+      await mkdir(rootPath, { recursive: true });
+      for (const [relPath, content] of Object.entries(plan.write)) {
+        const dir = parentDir(relPath);
+        if (dir !== null) {
+          await mkdir(`${rootPath}/${dir}`, { recursive: true });
+        }
+        await writeTextFile(`${rootPath}/${relPath}`, content);
+      }
+      for (const relPath of plan.remove) {
+        await remove(`${rootPath}/${relPath}`);
+      }
+      for (const dir of emptyDirsAfterRemoval(files, plan.remove)) {
+        await remove(`${rootPath}/${dir}`).catch(() => undefined);
+      }
+    })(),
+  );
+  if (!written.ok) {
+    return {
+      ok: false,
+      error: `Failed to write workspace: ${written.error}`,
+    };
+  }
+  return { ok: true };
+}
+
 export function createTauriWorkspaceFs(): WorkspaceFs {
+  let queue: Promise<WriteResult> = Promise.resolve({ ok: true });
   return {
     readWorkspace: async (rootPath): Promise<ReadResult> => {
       const files: FileMap = {};
@@ -55,39 +94,12 @@ export function createTauriWorkspaceFs(): WorkspaceFs {
       }
       return { ok: true, files };
     },
-    writeWorkspace: async (rootPath, files): Promise<WriteResult> => {
-      const current: FileMap = {};
-      // Fresh/unreadable target: treat as empty, write everything.
-      await toResult(collect(rootPath, "", current));
-      const plan = planReconcile(current, files);
-      const written = await toResult(
-        (async (): Promise<void> => {
-          // Ensure the workspace root itself exists: a root-level file (the
-          // manifest) has no parent dir to mkdir, so a fresh/never-created
-          // rootPath would otherwise ENOENT on the first write.
-          await mkdir(rootPath, { recursive: true });
-          for (const [relPath, content] of Object.entries(plan.write)) {
-            const dir = parentDir(relPath);
-            if (dir !== null) {
-              await mkdir(`${rootPath}/${dir}`, { recursive: true });
-            }
-            await writeTextFile(`${rootPath}/${relPath}`, content);
-          }
-          for (const relPath of plan.remove) {
-            await remove(`${rootPath}/${relPath}`);
-          }
-          for (const dir of emptyDirsAfterRemoval(files, plan.remove)) {
-            await remove(`${rootPath}/${dir}`).catch(() => undefined);
-          }
-        })(),
-      );
-      if (!written.ok) {
-        return {
-          ok: false,
-          error: `Failed to write workspace: ${written.error}`,
-        };
-      }
-      return { ok: true };
+    writeWorkspace: (rootPath, files): Promise<WriteResult> => {
+      // Serialised: an overlapping write would reconcile against a stale disk listing and leave the
+      // previous slug's file behind (a per-keystroke rename produced q/qw/qwe.db.json, one id).
+      const run = queue.then(() => writeOnce(rootPath, files));
+      queue = run;
+      return run;
     },
   };
 }

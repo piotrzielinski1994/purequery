@@ -129,6 +129,28 @@ describe("createTauriWorkspaceFs writeWorkspace", () => {
   });
 });
 
+describe("createTauriWorkspaceFs overlapping writes", () => {
+  it("should leave only the last tree's files if writes overlap (rename typed per keystroke)", async () => {
+    const fs = createTauriWorkspaceFs();
+    const tree = (slug: string) => ({
+      "purequery.workspace.json": "{}",
+      [`${slug}.db.json`]: '{"id":"same"}',
+    });
+
+    const results = await Promise.all([
+      fs.writeWorkspace(ROOT, tree("q")),
+      fs.writeWorkspace(ROOT, tree("qw")),
+      fs.writeWorkspace(ROOT, tree("qwe")),
+    ]);
+
+    expect(results.every((result) => result.ok)).toBe(true);
+    const dbFiles = [...fileContents.keys()].filter((path) =>
+      path.endsWith(".db.json"),
+    );
+    expect(dbFiles).toEqual([`${ROOT}/qwe.db.json`]);
+  });
+});
+
 describe("createTauriWorkspaceFs readWorkspace", () => {
   // AC-004 - behavior: read recursively collects the managed files (skipping unmanaged ones)
   it("should collect managed files recursively and skip unmanaged files", async () => {
