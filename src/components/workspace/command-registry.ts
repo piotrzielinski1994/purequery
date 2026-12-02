@@ -16,6 +16,7 @@ export type PaletteCommandId =
   | "toggle-sidebar"
   | "toggle-console"
   | "toggle-theme"
+  | "toggle-fullscreen"
   | "toggle-json-view"
   | "toggle-structure-view"
   | "open-find"
@@ -165,6 +166,13 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     name: "Toggle theme",
     group: "View",
     actionId: "toggle-theme",
+    when: () => true,
+  },
+  {
+    id: "toggle-fullscreen",
+    name: "Toggle fullscreen",
+    group: "View",
+    actionId: "toggle-fullscreen",
     when: () => true,
   },
   {

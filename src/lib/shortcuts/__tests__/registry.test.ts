@@ -17,6 +17,7 @@ const EXPECTED_BY_SCOPE: Record<ShortcutScope, ShortcutActionId[]> = {
     "toggle-sidebar",
     "toggle-console",
     "toggle-theme",
+    "toggle-fullscreen",
     "toggle-split-orientation",
     "nav-back",
     "nav-forward",

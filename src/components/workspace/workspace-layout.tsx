@@ -27,6 +27,8 @@ import { useSettingsOptional } from "@/lib/settings/settings-context";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeToggle } from "@/lib/theme/theme-context";
+import { toggleFullscreen } from "@/lib/window/toggle-fullscreen";
+import { useWindowController } from "@/lib/window/window-controller-context";
 import { connectionOf } from "@/lib/workspace/model";
 import {
   buildQuickOpenEntries,
@@ -146,6 +148,7 @@ export function WorkspaceLayout({
     }
   };
   const toggleTheme = useThemeToggle();
+  const windowController = useWindowController();
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   const isSplitView =
@@ -182,6 +185,7 @@ export function WorkspaceLayout({
       "panel-expand": () => resizeFocusedPanel(PANEL_RESIZE_STEP),
       "panel-shrink": () => resizeFocusedPanel(-PANEL_RESIZE_STEP),
       "toggle-theme": toggleTheme,
+      "toggle-fullscreen": () => void toggleFullscreen(windowController),
       "new-database": addDatabase,
       "new-folder": () => setIsFolderDialogOpen(true),
       "toggle-split-orientation": () => {
@@ -224,6 +228,7 @@ export function WorkspaceLayout({
     toggleConsole,
     addDatabase,
     toggleTheme,
+    windowController,
     openTabIds,
     activeTabId,
     setActiveTab,

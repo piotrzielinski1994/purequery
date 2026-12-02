@@ -21,6 +21,8 @@ import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeToggle } from "@/lib/theme/theme-context";
+import { toggleFullscreen } from "@/lib/window/toggle-fullscreen";
+import { useWindowController } from "@/lib/window/window-controller-context";
 
 type CommandPaletteProps = {
   open: boolean;
@@ -87,6 +89,7 @@ export function CommandPalette({
   const { openMockData } = useMockData();
   const { openQuickOpen } = useQuickOpen();
   const toggleTheme = useThemeToggle();
+  const windowController = useWindowController();
 
   const cycleTab = (step: number) => {
     if (openTabIds.length === 0) {
@@ -131,6 +134,7 @@ export function CommandPalette({
     "toggle-sidebar": toggleSidebar,
     "toggle-console": toggleConsole,
     "toggle-theme": toggleTheme,
+    "toggle-fullscreen": () => void toggleFullscreen(windowController),
     "toggle-json-view": toggleJsonView,
     "toggle-structure-view": toggleStructureView,
     "open-find": () => triggerFind(effective["open-find"][0]),

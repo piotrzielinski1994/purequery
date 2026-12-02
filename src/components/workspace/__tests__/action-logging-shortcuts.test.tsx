@@ -268,6 +268,12 @@ const CASES: Case[] = [
       expect(document.documentElement.classList.contains("dark")).toBe(true),
   },
   {
+    id: "toggle-fullscreen",
+    arrange: tableScene,
+    fire: () => press({ key: "F11" }),
+    line: /^layout: toggle fullscreen=true\b/,
+  },
+  {
     id: "toggle-split-orientation",
     arrange: sqlScene,
     fire: () => press({ key: "\\", ctrlKey: true }),

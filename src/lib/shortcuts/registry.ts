@@ -11,6 +11,7 @@ export type ShortcutActionId =
   | "panel-expand"
   | "panel-shrink"
   | "toggle-theme"
+  | "toggle-fullscreen"
   | "toggle-split-orientation"
   | "next-tab"
   | "prev-tab"
@@ -123,6 +124,13 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     name: "Toggle theme",
     description: "Cycle the theme: light, dark, system.",
     defaultHotkey: "Mod+Shift+L",
+    scope: "global",
+  },
+  {
+    id: "toggle-fullscreen",
+    name: "Toggle fullscreen",
+    description: "Enter or leave fullscreen.",
+    defaultHotkey: "F11",
     scope: "global",
   },
   {
