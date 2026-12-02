@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 export function createTauriFolderPicker(): FolderPicker {
   return {
     pick: () =>
-      open({ directory: true, multiple: false })
+      open({ directory: true, multiple: false, recursive: true })
         .then((selected) => (typeof selected === "string" ? selected : null))
         .catch(() => null),
   };

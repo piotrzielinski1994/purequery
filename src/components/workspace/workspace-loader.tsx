@@ -1,5 +1,6 @@
 import { type FolderPicker, matchesAny } from "@pziel/pureui";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { WorkspaceLayout } from "@/components/workspace/workspace-layout";
 import { log } from "@/lib/logging/log";
@@ -171,9 +172,23 @@ export function WorkspaceLoader({
       initialOpenTabIds={settings.openTabIds}
       initialActiveTabId={settings.activeTabId ?? undefined}
       onPersist={persistChrome}
-      onTreeChange={(tree) =>
-        fs.writeWorkspace(workspacePath ?? "", serialize(tree, WORKSPACE_NAME))
-      }
+      onTreeChange={(tree) => {
+        fs.writeWorkspace(
+          workspacePath ?? "",
+          serialize(tree, WORKSPACE_NAME),
+        ).then((written) => {
+          if (written.ok) {
+            return;
+          }
+          log.error(
+            `workspace: write failed path=${workspacePath} error=${written.error}`,
+          );
+          toast.error(written.error, {
+            id: "workspace-write-failed",
+            duration: Number.POSITIVE_INFINITY,
+          });
+        });
+      }}
       onOpenWorkspace={openWorkspace}
     >
       <WorkspaceLayout />
