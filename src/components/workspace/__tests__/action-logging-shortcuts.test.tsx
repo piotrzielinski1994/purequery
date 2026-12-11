@@ -260,6 +260,18 @@ const CASES: Case[] = [
     line: /^tree: expand all folders\b/,
   },
   {
+    id: "collapse-folder",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Control>}-{/Control}"),
+    line: /^tree: collapse selected count=\d+/,
+  },
+  {
+    id: "expand-folder",
+    arrange: treeScene,
+    fire: (user) => focusRowAndType(user, "staging", "{Control>}={/Control}"),
+    line: /^tree: expand selected count=\d+/,
+  },
+  {
     id: "panel-expand",
     arrange: treeScene,
     fire: (user) =>

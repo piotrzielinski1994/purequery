@@ -64,6 +64,12 @@ async function reachTableWithHistory(user: User) {
 }
 
 async function reachState(id: PaletteCommandId, user: User) {
+  if (id === "collapse-folder" || id === "expand-folder") {
+    renderApp({ openTabIds: ["db-app"], activeTabId: "db-app" });
+    await waitForShell();
+    await user.click(screen.getByRole("treeitem", { name: /app_db/ }));
+    return;
+  }
   if (id === "toggle-split-orientation") {
     renderApp({ openTabIds: ["db-app"], activeTabId: "db-app" });
     await waitForShell();

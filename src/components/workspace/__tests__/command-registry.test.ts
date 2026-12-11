@@ -9,6 +9,7 @@ const baseState: PaletteState = {
   openTabCount: 1,
   isSplitView: false,
   isTableActive: false,
+  hasTreeSelection: false,
   canGoBack: false,
   canGoForward: false,
 };
