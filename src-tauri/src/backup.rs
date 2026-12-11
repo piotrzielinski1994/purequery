@@ -1,9 +1,9 @@
 use crate::db::{
-    build_url, catalog_query, quote_identifier, read_table_rows, ConnectionConfig, DbEngine,
+    catalog_query, connect_url, quote_identifier, read_table_rows, ConnectionConfig, DbEngine,
     TableColumn, TableRef,
 };
 use crate::dynamo::{self, DynamoConfig};
-use crate::mongo::{mongo_uri, MongoConfig};
+use crate::mongo::{connect_uri, MongoConfig};
 use crate::mssql::{self, MssqlConfig};
 use futures_util::TryStreamExt;
 use mongodb::bson::{Bson, Document};
@@ -257,7 +257,7 @@ pub async fn estimate_sql_rows(config: ConnectionConfig) -> Result<i64, String> 
     let pool = AnyPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(10))
-        .connect(&build_url(&config))
+        .connect(&connect_url(&config).await)
         .await
         .map_err(|error| error.to_string())?;
     let row = sqlx::query(query)
@@ -297,7 +297,7 @@ async fn run_sql_backup(config: ConnectionConfig, path: &str) -> Result<BackupSu
     let pool = AnyPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(10))
-        .connect(&build_url(&config))
+        .connect(&connect_url(&config).await)
         .await
         .map_err(|error| error.to_string())?;
 
@@ -406,7 +406,7 @@ fn sql_database_label(config: &ConnectionConfig) -> String {
 // path db), mirroring `mongo::connect`. Returns the client too so the caller keeps it alive (a
 // `Database` holds only a handle). Shared by the backup + the row-estimate guardrail.
 async fn open_mongo_database(config: MongoConfig) -> Result<(Client, mongodb::Database), String> {
-    let mut options = ClientOptions::parse(mongo_uri(&config))
+    let mut options = ClientOptions::parse(connect_uri(&config).await)
         .await
         .map_err(|error| error.to_string())?;
     options.server_selection_timeout = Some(Duration::from_secs(10));

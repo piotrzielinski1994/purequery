@@ -3,6 +3,7 @@ mod db;
 mod delta_update;
 mod dynamo;
 mod logging;
+mod loopback;
 mod mongo;
 mod mssql;
 

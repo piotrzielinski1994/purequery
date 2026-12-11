@@ -453,6 +453,17 @@ pub fn build_url(config: &ConnectionConfig) -> String {
     )
 }
 
+// `build_url` with `localhost` swapped for the loopback address that answers (see `loopback`).
+pub async fn connect_url(config: &ConnectionConfig) -> String {
+    let mut config = config.clone();
+    if let ConnectionConfig::Postgres { host, port, .. }
+    | ConnectionConfig::Mysql { host, port, .. } = &mut config
+    {
+        *host = crate::loopback::reachable_host(host, *port).await;
+    }
+    build_url(&config)
+}
+
 // A table the catalog lists. Postgres carries the owning schema so the sidebar can group by it and
 // every table command can qualify the name; MySQL/SQLite have no schema level (`schema: None`).
 #[derive(Debug, Clone, Serialize)]
@@ -1422,7 +1433,7 @@ async fn open_and_catalog(
         .max_connections(POOL_MAX_CONNECTIONS)
         // Fail fast instead of hanging on sqlx's ~30s default when the host/port is wrong.
         .acquire_timeout(std::time::Duration::from_secs(10))
-        .connect(&build_url(&config))
+        .connect(&connect_url(&config).await)
         .await
         .map_err(|error| error.to_string())?;
 

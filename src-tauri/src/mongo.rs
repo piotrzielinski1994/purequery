@@ -94,6 +94,21 @@ pub fn mongo_uri(config: &MongoConfig) -> String {
     )
 }
 
+// `mongo_uri` with `localhost` swapped for the loopback address that answers (see `loopback`). An
+// explicit `uri` is left untouched.
+pub async fn connect_uri(config: &MongoConfig) -> String {
+    if config
+        .uri
+        .as_deref()
+        .is_some_and(|uri| !uri.trim().is_empty())
+    {
+        return mongo_uri(config);
+    }
+    let mut config = config.clone();
+    config.host = crate::loopback::reachable_host(&config.host, config.port).await;
+    mongo_uri(&config)
+}
+
 // Recursively maps a BSON value to a plain serde_json value for display. ObjectId/DateTime/
 // Decimal128 collapse to their natural string form (not extended-JSON `{"$oid":...}`) so a cell
 // shows `65f..a1`, not `{"$oid":"65f..a1"}`.
@@ -420,7 +435,7 @@ async fn open_and_list(
     connection_id: String,
     config: MongoConfig,
 ) -> Result<ConnectCatalog, String> {
-    let mut options = ClientOptions::parse(mongo_uri(&config))
+    let mut options = ClientOptions::parse(connect_uri(&config).await)
         .await
         .map_err(|error| error.to_string())?;
     // Fail fast instead of hanging on the ~30s default when the host is wrong.

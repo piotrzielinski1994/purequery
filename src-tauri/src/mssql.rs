@@ -151,7 +151,8 @@ pub async fn connect(connection_id: String, config: MssqlConfig) -> Result<Conne
 // self-contained backup path (`open_standalone`), which needs no registry entry - like
 // `connect_database` / the backup module's own pool.
 async fn open_client(config: &MssqlConfig) -> Result<MssqlConn, String> {
-    let tiberius_config = mssql_config(config);
+    let mut tiberius_config = mssql_config(config);
+    tiberius_config.host(crate::loopback::reachable_host(&config.host, config.port).await);
     // A short connect timeout so a wrong host fails fast instead of hanging on the OS default.
     let tcp = tokio::time::timeout(
         Duration::from_secs(10),
