@@ -9,6 +9,7 @@ import {
   matchesAny,
   ScrollArea,
   toResult,
+  useIsPaneFocused,
 } from "@pziel/pureui";
 import {
   keepPreviousData,
@@ -43,7 +44,6 @@ import { SqlEditor } from "@/components/workspace/sql-editor";
 import { StructureView } from "@/components/workspace/structure-view";
 import {
   type PendingMutation,
-  useIsPaneFocused,
   useJsonView,
   useMockData,
   useStructureView,
