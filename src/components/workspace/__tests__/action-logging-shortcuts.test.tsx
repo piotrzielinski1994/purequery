@@ -246,6 +246,20 @@ const CASES: Case[] = [
       expect(screen.queryByRole("region", { name: /console/i })).toBeNull(),
   },
   {
+    id: "collapse-all-folders",
+    arrange: treeScene,
+    fire: () =>
+      press({ key: "{", code: "BracketLeft", ctrlKey: true, shiftKey: true }),
+    line: /^tree: collapse all\b/,
+  },
+  {
+    id: "expand-all-folders",
+    arrange: treeScene,
+    fire: () =>
+      press({ key: "}", code: "BracketRight", ctrlKey: true, shiftKey: true }),
+    line: /^tree: expand all folders\b/,
+  },
+  {
     id: "panel-expand",
     arrange: treeScene,
     fire: (user) =>

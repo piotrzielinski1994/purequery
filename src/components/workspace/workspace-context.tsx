@@ -31,6 +31,7 @@ import type {
   Variable,
   ViewObject,
 } from "@/lib/workspace/model";
+import { folderIds } from "@/lib/workspace/model";
 import {
   type MoveTarget,
   moveNode as moveTreeNode,
@@ -145,6 +146,8 @@ type WorkspaceContextValue = {
   ) => void;
   getPanelGroup: (key: PanelGroupKey) => GroupImperativeHandle | null;
   toggleExpand: (id: string) => void;
+  collapseAll: () => void;
+  expandAllFolders: () => void;
   openNode: (id: string) => void;
   setActiveTab: (id: string) => void;
   closeTab: (id: string) => void;
@@ -1270,6 +1273,16 @@ export function WorkspaceProvider({
           `tree: ${expandedIds.has(id) ? "collapse" : "expand"} node_id=${id}`,
         );
         setExpandedIds((current) => toggleInSet(current, id));
+      },
+      collapseAll: () => {
+        log.info("tree: collapse all");
+        setExpandedIds(new Set());
+      },
+      // Folders only: an expanded database connects (see tree-row), so expanding them all would
+      // open every connection in the workspace.
+      expandAllFolders: () => {
+        log.info("tree: expand all folders");
+        setExpandedIds((current) => new Set([...current, ...folderIds(tree)]));
       },
       openNode,
       setActiveTab: setActiveTabId,

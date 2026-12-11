@@ -15,6 +15,8 @@ export type PaletteCommandId =
   | "toggle-split-orientation"
   | "toggle-sidebar"
   | "toggle-console"
+  | "collapse-all-folders"
+  | "expand-all-folders"
   | "toggle-theme"
   | "toggle-fullscreen"
   | "toggle-json-view"
@@ -152,6 +154,20 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     name: "Toggle console panel",
     group: "View",
     actionId: "toggle-console",
+    when: () => true,
+  },
+  {
+    id: "collapse-all-folders",
+    name: "Collapse all",
+    group: "View",
+    actionId: "collapse-all-folders",
+    when: () => true,
+  },
+  {
+    id: "expand-all-folders",
+    name: "Expand all folders",
+    group: "View",
+    actionId: "expand-all-folders",
     when: () => true,
   },
   {
