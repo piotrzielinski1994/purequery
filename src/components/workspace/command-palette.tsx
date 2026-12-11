@@ -8,6 +8,7 @@ import {
   PALETTE_GROUP_ORDER,
   type PaletteCommandId,
 } from "@/components/workspace/command-registry";
+import type { PaneActionId } from "@/components/workspace/pane-actions";
 import {
   useChrome,
   useJsonView,
@@ -30,6 +31,7 @@ type CommandPaletteProps = {
   onNewFolder: () => void;
   onOpenWorkspace: () => void;
   onResizePanel: (deltaPct: number) => void;
+  onPaneAction: (action: PaneActionId) => void;
 };
 
 // Re-fire the open-find binding at whatever surface holds focus once the palette has closed. Find
@@ -65,6 +67,7 @@ export function CommandPalette({
   onNewFolder,
   onOpenWorkspace,
   onResizePanel,
+  onPaneAction,
 }: CommandPaletteProps) {
   const {
     openTabIds,
@@ -87,6 +90,7 @@ export function CommandPalette({
     collapseSelected,
     expandSelected,
     selectedIds,
+    panes,
   } = useWorkspace();
   const { toggleSidebar, toggleConsole } = useChrome();
   const { toggleJsonView } = useJsonView();
@@ -149,6 +153,13 @@ export function CommandPalette({
     "open-find": () => triggerFind(effective["open-find"][0]),
     "panel-expand": () => onResizePanel(PANEL_RESIZE_STEP),
     "panel-shrink": () => onResizePanel(-PANEL_RESIZE_STEP),
+    "split-pane-right": () => onPaneAction("split-pane-right"),
+    "split-pane-down": () => onPaneAction("split-pane-down"),
+    "focus-pane-left": () => onPaneAction("focus-pane-left"),
+    "focus-pane-right": () => onPaneAction("focus-pane-right"),
+    "focus-pane-up": () => onPaneAction("focus-pane-up"),
+    "focus-pane-down": () => onPaneAction("focus-pane-down"),
+    "close-pane": () => onPaneAction("close-pane"),
   };
 
   const shortcuts =
@@ -168,6 +179,7 @@ export function CommandPalette({
     hasTreeSelection: selectedIds.size > 0,
     canGoBack,
     canGoForward,
+    paneCount: Object.keys(panes.panes).length,
   };
   const commands: PaletteCommand[] = PALETTE_COMMANDS.filter((def) =>
     def.when(state),

@@ -31,6 +31,7 @@ describe("Open workspace palette command", () => {
         hasTreeSelection: false,
         canGoBack: false,
         canGoForward: false,
+        paneCount: 1,
       }),
     ).toBe(true);
   });

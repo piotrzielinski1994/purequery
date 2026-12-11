@@ -12,7 +12,31 @@ const baseState: PaletteState = {
   hasTreeSelection: false,
   canGoBack: false,
   canGoForward: false,
+  paneCount: 1,
 };
+
+describe("pane palette commands", () => {
+  const visible = (state: PaletteState) =>
+    PALETTE_COMMANDS.filter(
+      (def) => def.group === "Panes" && def.when(state),
+    ).map((def) => def.id);
+
+  it("should offer only splitting with a single pane", () => {
+    expect(visible(baseState)).toEqual(["split-pane-right", "split-pane-down"]);
+  });
+
+  it("should offer focus moves and close with several panes", () => {
+    expect(visible({ ...baseState, paneCount: 2 })).toEqual([
+      "split-pane-right",
+      "split-pane-down",
+      "focus-pane-left",
+      "focus-pane-right",
+      "focus-pane-up",
+      "focus-pane-down",
+      "close-pane",
+    ]);
+  });
+});
 
 function splitCommand() {
   const command = PALETTE_COMMANDS.find(

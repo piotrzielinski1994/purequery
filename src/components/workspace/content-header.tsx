@@ -19,7 +19,10 @@ import { EngineIcon } from "@/components/workspace/engine-icon";
 import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { openContextMenuOnKey } from "@/components/workspace/tree-nav";
-import { useWorkspace } from "@/components/workspace/workspace-context";
+import {
+  usePane,
+  useWorkspace,
+} from "@/components/workspace/workspace-context";
 import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
@@ -143,6 +146,10 @@ export function ContentHeader() {
     addDatabase,
   } = useWorkspace();
   const hasMultipleTabs = openTabIds.length > 1;
+  // With several panes only the focused pane's active tab keeps the --primary underline, so the
+  // pane that receives keyboard shortcuts is visible at a glance.
+  const pane = usePane();
+  const isDimmed = pane !== null && pane.paneCount > 1 && !pane.isFocused;
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   const contextMenuBindings = resolveShortcuts(shortcuts)["open-context-menu"];
@@ -196,6 +203,11 @@ export function ContentHeader() {
             <ContextMenuTrigger asChild>
               <Tab
                 isActive={id === activeTabId}
+                className={
+                  isDimmed && id === activeTabId
+                    ? "shadow-[inset_0_-1px_0_0_var(--border)]"
+                    : undefined
+                }
                 onSelect={() => setActiveTab(id)}
                 onKeyDown={(event) =>
                   openContextMenuOnKey(event, contextMenuBindings)

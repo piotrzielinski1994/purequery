@@ -43,6 +43,7 @@ import { SqlEditor } from "@/components/workspace/sql-editor";
 import { StructureView } from "@/components/workspace/structure-view";
 import {
   type PendingMutation,
+  useIsPaneFocused,
   useJsonView,
   useMockData,
   useStructureView,
@@ -207,6 +208,7 @@ function TableView({
   onSaveJson?: (edited: JsonRow[]) => string | null | undefined;
 }) {
   const { isJsonView, toggleJsonView } = useJsonView();
+  const isPaneFocused = useIsPaneFocused();
   const [isRecordView, setIsRecordView] = useState(false);
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
@@ -240,6 +242,9 @@ function TableView({
   );
 
   useEffect(() => {
+    if (!isPaneFocused) {
+      return;
+    }
     const recordViewBinding = resolveShortcuts(shortcuts)["toggle-record-view"];
     const onKeyDown = (event: KeyboardEvent) => {
       if (!matchesAny(event, recordViewBinding)) {
@@ -258,9 +263,12 @@ function TableView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcuts, isRecordView]);
+  }, [shortcuts, isRecordView, isPaneFocused]);
 
   useEffect(() => {
+    if (!isPaneFocused) {
+      return;
+    }
     const jsonViewBinding = resolveShortcuts(shortcuts)["toggle-json-view"];
     const onKeyDown = (event: KeyboardEvent) => {
       if (!matchesAny(event, jsonViewBinding)) {
@@ -274,7 +282,7 @@ function TableView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcuts, toggleJsonView]);
+  }, [shortcuts, toggleJsonView, isPaneFocused]);
 
   const editValueAt = useCallback(
     (rowIndex: number, column: string): Cell => {
@@ -448,6 +456,7 @@ function LiveTable({
     appendTxStatement,
   } = useWorkspace();
   const { isStructureView, toggleStructureView } = useStructureView();
+  const isPaneFocused = useIsPaneFocused();
   const { isMockDataOpen, closeMockData } = useMockData();
   // The structure toggle listener lives HERE, not in TableView, because turning the view on
   // unmounts TableView (StructureBranch replaces it) - a listener there would toggle one-way. Only
@@ -456,6 +465,9 @@ function LiveTable({
   const structureShortcuts = settings?.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   const rowLimit = settings?.rowLimit ?? ROW_LIMIT;
   useEffect(() => {
+    if (!isPaneFocused) {
+      return;
+    }
     const binding =
       resolveShortcuts(structureShortcuts)["toggle-structure-view"];
     const onKeyDown = (event: KeyboardEvent) => {
@@ -470,7 +482,7 @@ function LiveTable({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [structureShortcuts, toggleStructureView]);
+  }, [structureShortcuts, toggleStructureView, isPaneFocused]);
   const isMongo = config.engine === "mongodb";
   // DynamoDB: no general ORDER BY (sort disabled) and token paging instead of offset.
   const isDynamo = config.engine === "dynamodb";
@@ -1265,7 +1277,7 @@ function LiveTable({
         onSave={saveDocEditor}
       />
       <MockDataDialog
-        open={isMockDataOpen}
+        open={isMockDataOpen && isPaneFocused}
         columns={mockColumns}
         canGenerate={editable}
         disabledReason={
@@ -1396,6 +1408,7 @@ export function TableCard() {
     tableFilters,
     setTableFilter,
   } = useWorkspace();
+  const isPaneFocused = useIsPaneFocused();
   const [isDiscardPromptOpen, setIsDiscardPromptOpen] = useState(false);
 
   const isTable = activeNode?.kind === "table";
@@ -1485,7 +1498,7 @@ export function TableCard() {
   const refreshShortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   useEffect(() => {
-    if (!tableId) {
+    if (!tableId || !isPaneFocused) {
       return;
     }
     const binding = resolveShortcuts(refreshShortcuts)["refresh-table"];
@@ -1504,7 +1517,7 @@ export function TableCard() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tableId, refreshShortcuts, queryClient]);
+  }, [tableId, refreshShortcuts, queryClient, isPaneFocused]);
 
   if (activeNode?.kind !== "table") {
     return null;
