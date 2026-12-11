@@ -148,6 +148,8 @@ type WorkspaceContextValue = {
   toggleExpand: (id: string) => void;
   collapseAll: () => void;
   expandAllFolders: () => void;
+  collapseSelected: () => void;
+  expandSelected: () => void;
   openNode: (id: string) => void;
   setActiveTab: (id: string) => void;
   closeTab: (id: string) => void;
@@ -1283,6 +1285,20 @@ export function WorkspaceProvider({
       expandAllFolders: () => {
         log.info("tree: expand all folders");
         setExpandedIds((current) => new Set([...current, ...folderIds(tree)]));
+      },
+      collapseSelected: () => {
+        log.info(`tree: collapse selected count=${selectedIds.size}`);
+        setExpandedIds((current) => {
+          const next = new Set(current);
+          for (const id of selectedIds) {
+            next.delete(id);
+          }
+          return next;
+        });
+      },
+      expandSelected: () => {
+        log.info(`tree: expand selected count=${selectedIds.size}`);
+        setExpandedIds((current) => new Set([...current, ...selectedIds]));
       },
       openNode,
       setActiveTab: setActiveTabId,

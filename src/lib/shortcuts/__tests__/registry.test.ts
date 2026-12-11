@@ -18,6 +18,8 @@ const EXPECTED_BY_SCOPE: Record<ShortcutScope, ShortcutActionId[]> = {
     "toggle-console",
     "collapse-all-folders",
     "expand-all-folders",
+    "collapse-folder",
+    "expand-folder",
     "toggle-theme",
     "toggle-fullscreen",
     "toggle-split-orientation",

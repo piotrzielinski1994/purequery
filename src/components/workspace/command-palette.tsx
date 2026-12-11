@@ -84,6 +84,9 @@ export function CommandPalette({
     canGoForward,
     collapseAll,
     expandAllFolders,
+    collapseSelected,
+    expandSelected,
+    selectedIds,
   } = useWorkspace();
   const { toggleSidebar, toggleConsole } = useChrome();
   const { toggleJsonView } = useJsonView();
@@ -137,6 +140,8 @@ export function CommandPalette({
     "toggle-console": toggleConsole,
     "collapse-all-folders": collapseAll,
     "expand-all-folders": expandAllFolders,
+    "collapse-folder": collapseSelected,
+    "expand-folder": expandSelected,
     "toggle-theme": toggleTheme,
     "toggle-fullscreen": () => void toggleFullscreen(windowController),
     "toggle-json-view": toggleJsonView,
@@ -160,6 +165,7 @@ export function CommandPalette({
     openTabCount: openTabIds.length,
     isSplitView,
     isTableActive,
+    hasTreeSelection: selectedIds.size > 0,
     canGoBack,
     canGoForward,
   };

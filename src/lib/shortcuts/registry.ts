@@ -10,6 +10,8 @@ export type ShortcutActionId =
   | "toggle-console"
   | "collapse-all-folders"
   | "expand-all-folders"
+  | "collapse-folder"
+  | "expand-folder"
   | "panel-expand"
   | "panel-shrink"
   | "toggle-theme"
@@ -120,6 +122,22 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     description:
       "Expand every folder in the sidebar tree (databases stay as they are, expanding one connects it).",
     defaultHotkey: "Mod+Shift+]",
+    scope: "global",
+  },
+  {
+    id: "collapse-folder",
+    name: "Collapse selected",
+    description:
+      "Collapse the selected folders and databases in the sidebar tree.",
+    defaultHotkey: "Mod+-",
+    scope: "global",
+  },
+  {
+    id: "expand-folder",
+    name: "Expand selected",
+    description:
+      "Expand the selected folders and databases in the sidebar tree (an expanded database connects).",
+    defaultHotkey: "Mod+=",
     scope: "global",
   },
   {

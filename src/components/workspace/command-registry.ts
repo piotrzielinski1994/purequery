@@ -17,6 +17,8 @@ export type PaletteCommandId =
   | "toggle-console"
   | "collapse-all-folders"
   | "expand-all-folders"
+  | "collapse-folder"
+  | "expand-folder"
   | "toggle-theme"
   | "toggle-fullscreen"
   | "toggle-json-view"
@@ -29,6 +31,7 @@ export type PaletteState = {
   openTabCount: number;
   isSplitView: boolean;
   isTableActive: boolean;
+  hasTreeSelection: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
 };
@@ -169,6 +172,20 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     group: "View",
     actionId: "expand-all-folders",
     when: () => true,
+  },
+  {
+    id: "collapse-folder",
+    name: "Collapse selected",
+    group: "View",
+    actionId: "collapse-folder",
+    when: (state) => state.hasTreeSelection,
+  },
+  {
+    id: "expand-folder",
+    name: "Expand selected",
+    group: "View",
+    actionId: "expand-folder",
+    when: (state) => state.hasTreeSelection,
   },
   {
     id: "toggle-split-orientation",
