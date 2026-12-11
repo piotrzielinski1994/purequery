@@ -658,6 +658,10 @@ export function SqlEditor({
       syntaxHighlighting(makeSqlHighlight(editorColors)),
       syntaxHighlighting(classHighlighter),
       makeSqlChrome(editorColors, isDark),
+      // Height on `.cm-editor` only: the body tooltip host below carries the same theme classes, and
+      // a plain "&" height (also what the CodeMirror `height` prop emits) made it a second
+      // full-viewport block in <body>, adding a window scrollbar.
+      ...(singleLine ? [] : [fullHeight]),
       EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
       ...(placeholder ? [cmPlaceholder(placeholder)] : []),
       // `{{name}}` variable highlight + hover popup - full editor only, not the single-line filter
@@ -741,12 +745,13 @@ export function SqlEditor({
       theme="none"
       basicSetup={singleLine ? SINGLE_LINE_SETUP : undefined}
       extensions={extensions}
-      height={singleLine ? "auto" : "100%"}
       className={singleLine ? "w-full text-xs" : "h-full text-xs"}
       onCreateEditor={(view) => onCreateEditor?.(view)}
     />
   );
 }
+
+const fullHeight = EditorView.theme({ "&.cm-editor": { height: "100%" } });
 
 // Drops any transaction that would introduce a line break, keeping the filter editor one line.
 function blockNewlines(tr: Transaction) {
