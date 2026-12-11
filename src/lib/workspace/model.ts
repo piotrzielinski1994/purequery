@@ -265,3 +265,9 @@ export type FolderNode = {
 };
 
 export type TreeNode = FolderNode | DatabaseNode | TableNode;
+
+export function folderIds(nodes: readonly TreeNode[]): string[] {
+  return nodes.flatMap((node) =>
+    node.kind === "folder" ? [node.id, ...folderIds(node.children)] : [],
+  );
+}
