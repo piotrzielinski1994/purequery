@@ -15,7 +15,7 @@ export type EditorColors = Record<EditorTokenName, string>;
 export function makeSqlChrome(colors: EditorColors, isDark: boolean) {
   return EditorView.theme(
     {
-      "&": {
+      "&.cm-editor": {
         backgroundColor: "transparent",
         height: "100%",
       },
