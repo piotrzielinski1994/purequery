@@ -210,8 +210,8 @@ function replaceLeaf(
     : { ...layout, first, second };
 }
 
-// Splits a pane in two: the new pane opens after it (right or below) showing the same active tab,
-// and takes the focus.
+// Splits a pane in two: the active tab MOVES to the new pane, which opens after it (right or below)
+// and takes the focus. A pane with a single tab keeps it too (a move would leave it empty).
 export function splitPane(
   state: PanesState,
   paneId: string,
@@ -228,8 +228,12 @@ export function splitPane(
     activeTabId: pane.activeTabId,
     databaseTab: pane.databaseTab,
   };
+  const source =
+    pane.activeTabId !== null && pane.tabIds.length > 1
+      ? (closeTab(state, paneId, pane.activeTabId).panes[paneId] ?? pane)
+      : pane;
   return {
-    panes: { ...state.panes, [ids.paneId]: fresh },
+    panes: { ...state.panes, [paneId]: source, [ids.paneId]: fresh },
     layout: replaceLeaf(state.layout, paneId, (leaf) => ({
       kind: "split",
       id: ids.splitId,

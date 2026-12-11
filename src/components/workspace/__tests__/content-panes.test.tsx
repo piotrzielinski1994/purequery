@@ -57,12 +57,12 @@ beforeEach(() => {
 });
 
 describe("content panes", () => {
-  it("should split the focused pane right with its active tab", () => {
+  it("should move the active tab into a new pane on the right", () => {
     renderLayout();
     press({ key: "\\", code: "Backslash" });
 
     expect(panes()).toHaveLength(2);
-    expect(tabNames(panes()[0])).toEqual([adminDb.name, scratchDb.name]);
+    expect(tabNames(panes()[0])).toEqual([adminDb.name]);
     expect(tabNames(panes()[1])).toEqual([scratchDb.name]);
   });
 
@@ -88,6 +88,6 @@ describe("content panes", () => {
     );
 
     expect(panes()).toHaveLength(1);
-    expect(tabNames(panes()[0])).toEqual([adminDb.name, scratchDb.name]);
+    expect(tabNames(panes()[0])).toEqual([adminDb.name]);
   });
 });

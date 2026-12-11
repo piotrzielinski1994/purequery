@@ -34,7 +34,7 @@ const grid = () => {
 };
 
 describe("panes", () => {
-  it("should open the split pane after the source with its active tab and focus it", () => {
+  it("should move the active tab to a split pane opened after the source and focus it", () => {
     const state = split(
       singlePane(["a", "b"], "b"),
       MAIN_PANE_ID,
@@ -46,8 +46,22 @@ describe("panes", () => {
       tabIds: ["b"],
       activeTabId: "b",
     });
-    expect(state.panes[MAIN_PANE_ID].tabIds).toEqual(["a", "b"]);
+    expect(state.panes[MAIN_PANE_ID]).toMatchObject({
+      tabIds: ["a"],
+      activeTabId: "a",
+    });
     expect(state.focusedPaneId).toBe("right");
+  });
+
+  it("should keep the only tab in the source pane when splitting", () => {
+    const state = split(
+      singlePane(["a"], "a"),
+      MAIN_PANE_ID,
+      "vertical",
+      "down",
+    );
+    expect(state.panes[MAIN_PANE_ID].tabIds).toEqual(["a"]);
+    expect(state.panes.down.tabIds).toEqual(["a"]);
   });
 
   it("should open a tab only in the given pane", () => {
@@ -56,7 +70,7 @@ describe("panes", () => {
       tabIds: ["b", "c"],
       activeTabId: "c",
     });
-    expect(state.panes[MAIN_PANE_ID].tabIds).toEqual(["a", "b"]);
+    expect(state.panes[MAIN_PANE_ID].tabIds).toEqual(["a"]);
   });
 
   it("should remove a pane when its last tab closes and hand focus to the nearest pane", () => {
