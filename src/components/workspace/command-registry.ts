@@ -26,13 +26,7 @@ export type PaletteCommandId =
   | "open-find"
   | "panel-expand"
   | "panel-shrink"
-  | "split-pane-right"
-  | "split-pane-down"
-  | "focus-pane-left"
-  | "focus-pane-right"
-  | "focus-pane-up"
-  | "focus-pane-down"
-  | "close-pane";
+  | PaneActionId;
 
 export type PaletteState = {
   openTabCount: number;
@@ -44,6 +38,7 @@ export type PaletteState = {
   paneCount: number;
 };
 
+import { PANE_SHORTCUT_ACTIONS, type PaneActionId } from "@pziel/pureui";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 
 // Palette command groups, in the order they render under their headings. Keeps the palette scannable
@@ -155,55 +150,15 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     group: "Tabs",
     when: hasTabs,
   },
-  {
-    id: "split-pane-right",
-    name: "Split pane right",
-    group: "Panes",
-    actionId: "split-pane-right",
-    when: () => true,
-  },
-  {
-    id: "split-pane-down",
-    name: "Split pane down",
-    group: "Panes",
-    actionId: "split-pane-down",
-    when: () => true,
-  },
-  {
-    id: "focus-pane-left",
-    name: "Focus pane left",
-    group: "Panes",
-    actionId: "focus-pane-left",
-    when: hasMultiplePanes,
-  },
-  {
-    id: "focus-pane-right",
-    name: "Focus pane right",
-    group: "Panes",
-    actionId: "focus-pane-right",
-    when: hasMultiplePanes,
-  },
-  {
-    id: "focus-pane-up",
-    name: "Focus pane up",
-    group: "Panes",
-    actionId: "focus-pane-up",
-    when: hasMultiplePanes,
-  },
-  {
-    id: "focus-pane-down",
-    name: "Focus pane down",
-    group: "Panes",
-    actionId: "focus-pane-down",
-    when: hasMultiplePanes,
-  },
-  {
-    id: "close-pane",
-    name: "Close pane",
-    group: "Panes",
-    actionId: "close-pane",
-    when: hasMultiplePanes,
-  },
+  ...PANE_SHORTCUT_ACTIONS.map(
+    (action): PaletteCommandDef => ({
+      id: action.id,
+      name: action.name,
+      group: "Panes",
+      actionId: action.id,
+      when: action.id.startsWith("split-") ? () => true : hasMultiplePanes,
+    }),
+  ),
   {
     id: "toggle-sidebar",
     name: "Toggle sidebar",

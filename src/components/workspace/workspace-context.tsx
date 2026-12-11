@@ -1,4 +1,20 @@
 import {
+  closePaneAllTabs as closeAllPaneTabs,
+  closePaneOtherTabs as closeOtherPaneTabs,
+  closePaneTab,
+  focusedPane,
+  focusPane as focusPaneIn,
+  openPaneTab as openTab,
+  type PaneDirection,
+  paneCount,
+  paneInDirection,
+  removePane,
+  removeTabEverywhere,
+  setSplitRatio,
+  singlePane,
+  splitPane as splitPaneIn,
+} from "@pziel/pureui";
+import {
   createContext,
   type ReactNode,
   useCallback,
@@ -48,22 +64,10 @@ import {
   pushNavigation,
 } from "@/lib/workspace/nav-history";
 import {
-  closeAllTabs as closeAllPaneTabs,
-  closeOtherTabs as closeOtherPaneTabs,
-  closeTab as closePaneTab,
-  focusedPane,
-  focusPane as focusPaneIn,
-  openTab,
-  type PaneDirection,
+  DEFAULT_PANE_STATE,
   type PanesState,
-  paneInDirection,
-  removePane,
-  removeTabEverywhere,
   setDatabaseTab as setPaneDatabaseTab,
-  setSplitRatio,
-  singlePane,
-  splitPane as splitPaneIn,
-} from "@/lib/workspace/panes";
+} from "@/lib/workspace/pane-state";
 import { insertNode } from "@/lib/workspace/tree-edit";
 import { flattenSelectable, rangeBetween } from "@/lib/workspace/tree-select";
 
@@ -165,7 +169,7 @@ type WorkspaceContextValue = {
   // pane id.
   splitPane: (orientation: SplitOrientation) => string;
   // Closes the focused pane with its tabs; returns the pane that takes the focus.
-  closePane: () => string;
+  closePane: () => string | null;
   // Focuses the neighbour pane in a direction; returns its id, or null when there is none.
   focusPaneInDirection: (direction: PaneDirection) => string | null;
   setPaneSplitRatio: (splitId: string, ratio: number) => void;
@@ -366,16 +370,6 @@ type PaneViewsContextValue = {
 };
 
 const PaneViewsContext = createContext<PaneViewsContextValue | null>(null);
-
-// Which pane a component renders in. Absent (outside any PaneScope) reads as focused, so surfaces
-// rendered without panes (tests, isolated cards) keep their window-level shortcuts.
-type PaneContextValue = {
-  paneId: string;
-  isFocused: boolean;
-  paneCount: number;
-};
-
-const PaneContext = createContext<PaneContextValue | null>(null);
 
 // The application file-log stream (F18). Lines are pushed from tauri-plugin-log's Webview target
 // and can arrive on every query/mutation, so - like the chrome/view toggles above - this lives in
@@ -995,12 +989,13 @@ export function WorkspaceProvider({
       singlePane(
         initialOpenTabIds ?? (initialActiveTabId ? [initialActiveTabId] : []),
         initialActiveTabId ?? null,
+        DEFAULT_PANE_STATE,
       ),
   );
   const {
     tabIds: openTabIds,
     activeTabId,
-    databaseTab: activeDatabaseTab,
+    state: { databaseTab: activeDatabaseTab },
   } = focusedPane(panes);
   const focusedPaneId = panes.focusedPaneId;
   const [pendingEdits, setPendingEdits] = useState<PendingMutation[]>([]);
@@ -1700,6 +1695,9 @@ export function WorkspaceProvider({
       },
       closePane: () => {
         log.info("layout: close pane");
+        if (paneCount(panes) < 2) {
+          return null;
+        }
         setPanes((current) => removePane(current, current.focusedPaneId));
         return removePane(panes, panes.focusedPaneId).focusedPaneId;
       },
@@ -2049,7 +2047,7 @@ export function PaneScope({
       ...workspace,
       openTabIds: pane.tabIds,
       activeTabId: pane.activeTabId,
-      activeDatabaseTab: pane.databaseTab,
+      activeDatabaseTab: pane.state.databaseTab,
       activeNode:
         pane.activeTabId !== null
           ? (nodesById.get(pane.activeTabId) ?? null)
@@ -2074,12 +2072,6 @@ export function PaneScope({
         updatePanes((current) => setPaneDatabaseTab(current, paneId, tab)),
     };
   }, [workspace, pane, paneId, nodesById, updatePanes]);
-  const isFocused = panes.focusedPaneId === paneId;
-  const paneCount = Object.keys(panes.panes).length;
-  const paneValue = useMemo(
-    () => ({ paneId, isFocused, paneCount }),
-    [paneId, isFocused, paneCount],
-  );
   const jsonView = useMemo(
     () => paneViews?.jsonView(paneId) ?? null,
     [paneViews, paneId],
@@ -2093,23 +2085,11 @@ export function PaneScope({
   }
   return (
     <WorkspaceContext.Provider value={value}>
-      <PaneContext.Provider value={paneValue}>
-        <JsonViewContext.Provider value={jsonView}>
-          <StructureViewContext.Provider value={structureView}>
-            {children}
-          </StructureViewContext.Provider>
-        </JsonViewContext.Provider>
-      </PaneContext.Provider>
+      <JsonViewContext.Provider value={jsonView}>
+        <StructureViewContext.Provider value={structureView}>
+          {children}
+        </StructureViewContext.Provider>
+      </JsonViewContext.Provider>
     </WorkspaceContext.Provider>
   );
-}
-
-export function usePane(): PaneContextValue | null {
-  return useContext(PaneContext);
-}
-
-// Window-level shortcut listeners inside a card act only in the focused pane, else two panes showing
-// tables would both react to one keystroke.
-export function useIsPaneFocused(): boolean {
-  return useContext(PaneContext)?.isFocused ?? true;
 }

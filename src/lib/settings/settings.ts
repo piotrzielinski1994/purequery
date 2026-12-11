@@ -6,7 +6,7 @@ import {
   type ShortcutOverrides,
 } from "@/lib/shortcuts/registry";
 import { safeNormalize } from "@/lib/shortcuts/resolve";
-import { mergePanes, type PanesState } from "@/lib/workspace/panes";
+import { mergePanes, type PanesState } from "@/lib/workspace/pane-state";
 
 export type PanelLayout = Record<string, number>;
 

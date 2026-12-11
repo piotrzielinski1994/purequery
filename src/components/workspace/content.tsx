@@ -1,20 +1,13 @@
-import {
-  type CSSProperties,
-  memo,
-  type ReactNode,
-  useEffect,
-  useRef,
-} from "react";
+import { Pane, PaneLayoutView, paneCount } from "@pziel/pureui";
+import { type CSSProperties, memo, useEffect, useRef } from "react";
 import { ContentHeader } from "@/components/workspace/content-header";
 import { DatabaseCard } from "@/components/workspace/database-card";
-import { HorizontalSplit } from "@/components/workspace/horizontal-split";
 import { TableCard } from "@/components/workspace/table-card";
 import {
   PaneScope,
   useChrome,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
-import type { PaneLayout } from "@/lib/workspace/panes";
 
 function ActiveCard() {
   const { activeNode, onOpenWorkspace } = useWorkspace();
@@ -47,27 +40,6 @@ function ActiveCard() {
   return <DatabaseCard />;
 }
 
-// Moves DOM focus into a pane after a keyboard pane switch / split, so the pane's own shortcuts
-// (grid, editor) work at once. Deferred: the target pane may mount in the same update. The latest
-// request wins, so a stale timer never pulls focus back to a pane the user already left.
-let requestedPaneFocus: string | null = null;
-
-export function focusPaneElement(paneId: string) {
-  requestedPaneFocus = paneId;
-  setTimeout(() => {
-    if (requestedPaneFocus !== paneId) {
-      return;
-    }
-    requestedPaneFocus = null;
-    const element = document.querySelector<HTMLElement>(
-      `[data-pane-id="${CSS.escape(paneId)}"]`,
-    );
-    if (element && !element.contains(document.activeElement)) {
-      element.focus();
-    }
-  }, 0);
-}
-
 function PaneView({ paneId }: { paneId: string }) {
   const { panes, focusPane, accentColorFor } = useWorkspace();
   const activeTabId = panes.panes[paneId]?.activeTabId ?? null;
@@ -75,48 +47,31 @@ function PaneView({ paneId }: { paneId: string }) {
   const accent = activeTabId ? accentColorFor(activeTabId) : null;
   return (
     <PaneScope paneId={paneId}>
-      <section
-        data-pane-id={paneId}
-        aria-label="Pane"
-        tabIndex={-1}
-        onPointerDownCapture={() => focusPane(paneId)}
-        onFocusCapture={() => focusPane(paneId)}
-        className="flex h-full min-h-0 min-w-0 flex-col outline-none"
+      <Pane
+        paneId={paneId}
+        isFocused={panes.focusedPaneId === paneId}
+        paneCount={paneCount(panes)}
+        onActivate={focusPane}
         style={accent ? ({ "--border": accent } as CSSProperties) : undefined}
       >
         <ContentHeader />
         <div className="min-h-0 flex-1">
           <ActiveCard />
         </div>
-      </section>
+      </Pane>
     </PaneScope>
   );
 }
 
-function PaneTree({ layout }: { layout: PaneLayout }): ReactNode {
-  const { setPaneSplitRatio } = useWorkspace();
-  if (layout.kind === "pane") {
-    return <PaneView paneId={layout.paneId} />;
-  }
+function Panes() {
+  const { panes, setPaneSplitRatio } = useWorkspace();
   return (
-    <HorizontalSplit
-      key={layout.id}
-      ariaLabel="Resize panes"
-      className="h-full w-full"
-      orientation={layout.orientation}
-      initialLeftPercent={layout.ratio * 100}
-      onLeftPercentChange={(percent) =>
-        setPaneSplitRatio(layout.id, percent / 100)
-      }
-      left={<PaneTree layout={layout.first} />}
-      right={<PaneTree layout={layout.second} />}
+    <PaneLayoutView
+      layout={panes.layout}
+      renderPane={(paneId) => <PaneView paneId={paneId} />}
+      onRatioCommit={setPaneSplitRatio}
     />
   );
-}
-
-function Panes() {
-  const { panes } = useWorkspace();
-  return <PaneTree layout={panes.layout} />;
 }
 
 // Memoized (no props): a sidebar/console toggle re-renders WorkspaceLayout/Main, but this

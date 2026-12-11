@@ -1,14 +1,16 @@
 import {
+  PANE_ACTION_IDS,
   PANEL_RESIZE_STEP,
   type PaletteCommand,
   CommandPalette as PaletteShell,
+  type PaneActionId,
+  paneCount,
 } from "@pziel/pureui";
 import {
   PALETTE_COMMANDS,
   PALETTE_GROUP_ORDER,
   type PaletteCommandId,
 } from "@/components/workspace/command-registry";
-import type { PaneActionId } from "@/components/workspace/pane-actions";
 import {
   useChrome,
   useJsonView,
@@ -153,13 +155,9 @@ export function CommandPalette({
     "open-find": () => triggerFind(effective["open-find"][0]),
     "panel-expand": () => onResizePanel(PANEL_RESIZE_STEP),
     "panel-shrink": () => onResizePanel(-PANEL_RESIZE_STEP),
-    "split-pane-right": () => onPaneAction("split-pane-right"),
-    "split-pane-down": () => onPaneAction("split-pane-down"),
-    "focus-pane-left": () => onPaneAction("focus-pane-left"),
-    "focus-pane-right": () => onPaneAction("focus-pane-right"),
-    "focus-pane-up": () => onPaneAction("focus-pane-up"),
-    "focus-pane-down": () => onPaneAction("focus-pane-down"),
-    "close-pane": () => onPaneAction("close-pane"),
+    ...(Object.fromEntries(
+      PANE_ACTION_IDS.map((id) => [id, () => onPaneAction(id)]),
+    ) as Record<PaneActionId, () => void>),
   };
 
   const shortcuts =
@@ -179,7 +177,7 @@ export function CommandPalette({
     hasTreeSelection: selectedIds.size > 0,
     canGoBack,
     canGoForward,
-    paneCount: Object.keys(panes.panes).length,
+    paneCount: paneCount(panes),
   };
   const commands: PaletteCommand[] = PALETTE_COMMANDS.filter((def) =>
     def.when(state),

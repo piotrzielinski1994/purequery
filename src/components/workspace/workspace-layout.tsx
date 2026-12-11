@@ -1,11 +1,14 @@
 import {
   matchesAny,
+  PANE_ACTION_IDS,
   PANEL_RESIZE_STEP,
+  type PaneActionId,
   type PanelResizeTarget,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   resolveFocusedPanel,
+  runPaneAction,
   stepLayout,
 } from "@pziel/pureui";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
@@ -13,7 +16,6 @@ import type { GroupImperativeHandle } from "react-resizable-panels";
 import { CommandPalette } from "@/components/workspace/command-palette";
 import { Main } from "@/components/workspace/main";
 import { NewFolderDialog } from "@/components/workspace/new-folder-dialog";
-import { usePaneActions } from "@/components/workspace/pane-actions";
 import { Sidebar } from "@/components/workspace/sidebar";
 import { TableQuickOpen } from "@/components/workspace/table-quick-open";
 import { useConnectionActions } from "@/components/workspace/use-connection";
@@ -75,7 +77,16 @@ export function WorkspaceLayout({
   const { isSidebarVisible, toggleSidebar, toggleConsole } = useChrome();
   const { isQuickOpenOpen, openQuickOpen, closeQuickOpen } = useQuickOpen();
   const { connect } = useConnectionActions();
-  const runPaneAction = usePaneActions();
+  const { splitPane, closePane, focusPaneInDirection } = useWorkspace();
+  const runPane = useCallback(
+    (action: PaneActionId) =>
+      runPaneAction(action, {
+        split: splitPane,
+        close: closePane,
+        focus: focusPaneInDirection,
+      }),
+    [splitPane, closePane, focusPaneInDirection],
+  );
   const workspaceGroupRef = useCallback(
     (handle: GroupImperativeHandle | null) =>
       registerPanelGroup("workspace", handle),
@@ -217,13 +228,9 @@ export function WorkspaceLayout({
           closeOtherTabs(activeTabId);
         }
       },
-      "split-pane-right": () => runPaneAction("split-pane-right"),
-      "split-pane-down": () => runPaneAction("split-pane-down"),
-      "focus-pane-left": () => runPaneAction("focus-pane-left"),
-      "focus-pane-right": () => runPaneAction("focus-pane-right"),
-      "focus-pane-up": () => runPaneAction("focus-pane-up"),
-      "focus-pane-down": () => runPaneAction("focus-pane-down"),
-      "close-pane": () => runPaneAction("close-pane"),
+      ...Object.fromEntries(
+        PANE_ACTION_IDS.map((id) => [id, () => runPane(id)] as const),
+      ),
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const hit = (Object.keys(dispatch) as ShortcutActionId[]).find((id) =>
@@ -260,7 +267,7 @@ export function WorkspaceLayout({
     openQuickOpen,
     openPalette,
     resizeFocusedPanel,
-    runPaneAction,
+    runPane,
   ]);
 
   return (
@@ -305,7 +312,7 @@ export function WorkspaceLayout({
         onNewFolder={() => setIsFolderDialogOpen(true)}
         onOpenWorkspace={() => onOpenWorkspace?.()}
         onResizePanel={resizeFocusedPanel}
-        onPaneAction={runPaneAction}
+        onPaneAction={runPane}
       />
       <TableQuickOpen
         open={isQuickOpenOpen}
