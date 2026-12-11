@@ -12,6 +12,7 @@ const EXPECTED_BY_SCOPE: Record<ShortcutScope, ShortcutActionId[]> = {
     "open-command-palette",
     "open-quick-open",
     "open-workspace",
+    "open-settings",
     "new-database",
     "new-folder",
     "toggle-sidebar",

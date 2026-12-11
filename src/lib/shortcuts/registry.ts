@@ -6,6 +6,7 @@ export type ShortcutActionId =
   | "open-command-palette"
   | "open-quick-open"
   | "open-workspace"
+  | "open-settings"
   | "new-database"
   | "new-folder"
   | "toggle-sidebar"
@@ -82,6 +83,13 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     name: "Open workspace",
     description: "Pick a workspace folder to load.",
     defaultHotkey: "Mod+O",
+    scope: "global",
+  },
+  {
+    id: "open-settings",
+    name: "Open settings",
+    description: "Go to the settings page.",
+    defaultHotkey: "Mod+,",
     scope: "global",
   },
   {

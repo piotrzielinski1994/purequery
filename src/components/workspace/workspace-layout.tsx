@@ -11,6 +11,7 @@ import {
   runPaneAction,
   stepLayout,
 } from "@pziel/pureui";
+import { useRouter } from "@tanstack/react-router";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
 import { CommandPalette } from "@/components/workspace/command-palette";
@@ -166,6 +167,12 @@ export function WorkspaceLayout({
   };
   const toggleTheme = useThemeToggle();
   const windowController = useWindowController();
+  // warn:false - component tests render the layout without a RouterProvider.
+  const router = useRouter({ warn: false });
+  const openSettings = useCallback(() => {
+    log.info("nav: open settings");
+    void router?.navigate({ to: "/settings" });
+  }, [router]);
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   const isSplitView =
@@ -197,6 +204,7 @@ export function WorkspaceLayout({
     const dispatch: Partial<Record<ShortcutActionId, () => void>> = {
       "open-command-palette": openPalette,
       "open-quick-open": openQuickOpen,
+      "open-settings": openSettings,
       "toggle-sidebar": toggleSidebar,
       "toggle-console": toggleConsole,
       "collapse-all-folders": collapseAll,
@@ -266,6 +274,7 @@ export function WorkspaceLayout({
     goForward,
     openQuickOpen,
     openPalette,
+    openSettings,
     resizeFocusedPanel,
     runPane,
   ]);
@@ -311,6 +320,7 @@ export function WorkspaceLayout({
         onOpenChange={setIsPaletteOpen}
         onNewFolder={() => setIsFolderDialogOpen(true)}
         onOpenWorkspace={() => onOpenWorkspace?.()}
+        onOpenSettings={openSettings}
         onResizePanel={resizeFocusedPanel}
         onPaneAction={runPane}
       />

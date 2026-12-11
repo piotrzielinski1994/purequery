@@ -1,6 +1,7 @@
 export type PaletteCommandId =
   | "quick-open"
   | "open-workspace"
+  | "open-settings"
   | "new-database"
   | "new-folder"
   | "close-tab"
@@ -79,6 +80,13 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     name: "Open workspace folder",
     group: "View",
     actionId: "open-workspace",
+    when: () => true,
+  },
+  {
+    id: "open-settings",
+    name: "Open settings",
+    group: "View",
+    actionId: "open-settings",
     when: () => true,
   },
   {
