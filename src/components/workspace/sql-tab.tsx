@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { Button, ScrollArea } from "@pziel/pureui";
+import { Button, matchesAny, ScrollArea } from "@pziel/pureui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import {
   exportRowsToFile,
 } from "@/components/workspace/data-grid";
 import { HorizontalSplit } from "@/components/workspace/horizontal-split";
+import { RecordView } from "@/components/workspace/record-view";
 import { SaveScriptDialog } from "@/components/workspace/save-script-dialog";
 import { SqlEditor, selectedOrAllSql } from "@/components/workspace/sql-editor";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
@@ -21,6 +22,7 @@ import { log, logError } from "@/lib/logging/log";
 import { isWriteMongo, isWriteSql } from "@/lib/script/dispatch";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
+import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import {
   beginTransaction,
   cancelQuery,
@@ -28,6 +30,7 @@ import {
   executeSql,
   type QueryOutcome,
 } from "@/lib/tauri";
+import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type {
   DbEngine,
   SavedScript,
@@ -126,6 +129,8 @@ function sortRows(
 
 function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
   const [sort, setSort] = useState<Sort | null>(null);
+  const [isRecordView, setIsRecordView] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   // The resolved-override map, read here (OutcomeGrid re-renders with its parent anyway) and passed
   // to the memoized DataGrid as a stable-ref prop, so the grid never subscribes to Settings context
   // (a chrome toggle rebuilds that value and would re-render all rows despite memo).
@@ -198,28 +203,83 @@ function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
     [rows, outcome.columns],
   );
 
+  const columnTypes = useMemo(
+    () =>
+      Object.fromEntries(
+        outcome.columns.map((column, index) => [
+          column,
+          outcome.columnTypes?.[index] ?? "",
+        ]),
+      ),
+    [outcome.columns, outcome.columnTypes],
+  );
+
+  // The grid-scope toggle-record-view binding (Tab), like the table card - but only while focus is
+  // inside this result pane, so Tab in the SQL editor still indents. Focus moves to the wrapper
+  // first: the focused grid/record element unmounts on toggle, and a second Tab must still land here.
+  useEffect(() => {
+    const binding = resolveShortcuts(shortcuts)["toggle-record-view"];
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!matchesAny(event, binding) || isEditableTarget(event.target)) {
+        return;
+      }
+      const wrapper = wrapperRef.current;
+      if (!wrapper?.contains(event.target as Node)) {
+        return;
+      }
+      event.preventDefault();
+      wrapper.focus();
+      setIsRecordView((current) => {
+        log.info(`sql: record view ${current ? "off" : "on"}`);
+        return !current;
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcuts]);
+
+  const recordIndex = Math.min(selection.anchor ?? 0, rows.length - 1);
+
   return (
-    <div className="flex h-full flex-col">
-      <ScrollArea className="min-h-0 flex-1">
-        <DataGrid
-          columns={outcome.columns}
-          rows={rows}
-          selectedRows={selection.selected}
-          onSelectRow={handleSelectRow}
-          editable={false}
-          editValueAt={editValueAt}
-          isDirtyAt={alwaysFalse}
-          onCommitEdit={noop}
-          sort={sort}
-          onSortColumn={cycleSort}
-          onCopyRows={copyRows}
-          onExportRows={exportRows}
-          shortcuts={shortcuts}
-        />
-      </ScrollArea>
+    <div
+      ref={wrapperRef}
+      tabIndex={-1}
+      className="flex h-full flex-col outline-none"
+    >
+      {isRecordView && rows.length > 0 ? (
+        <ScrollArea className="min-h-0 flex-1">
+          <RecordView
+            columns={outcome.columns}
+            row={rows[recordIndex] ?? []}
+            isDirtyColumn={alwaysFalse}
+            dataTypes={columnTypes}
+          />
+        </ScrollArea>
+      ) : (
+        <ScrollArea horizontal className="min-h-0 flex-1">
+          <DataGrid
+            columns={outcome.columns}
+            rows={rows}
+            selectedRows={selection.selected}
+            onSelectRow={handleSelectRow}
+            editable={false}
+            editValueAt={editValueAt}
+            isDirtyAt={alwaysFalse}
+            onCommitEdit={noop}
+            sort={sort}
+            onSortColumn={cycleSort}
+            onCopyRows={copyRows}
+            onExportRows={exportRows}
+            shortcuts={shortcuts}
+            columnTypes={columnTypes}
+          />
+        </ScrollArea>
+      )}
       <div className="flex h-9 shrink-0 items-stretch border-t bg-muted/30">
         <span className="flex items-center px-3 text-xs text-muted-foreground">
-          {rows.length} rows
+          {isRecordView && rows.length > 0
+            ? `Row ${recordIndex + 1} of ${rows.length}`
+            : `${rows.length} rows`}
         </span>
       </div>
     </div>

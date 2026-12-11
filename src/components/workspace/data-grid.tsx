@@ -34,6 +34,7 @@ import {
 import { log } from "@/lib/logging/log";
 import type { ShortcutOverrides } from "@/lib/shortcuts/registry";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
+import { CELL_KIND_CLASS, cellKindOf } from "@/lib/workspace/cell-kind";
 import {
   foreignKeyForColumn,
   isForeignKeyNavigable,
@@ -72,6 +73,35 @@ export type ColumnMeta = Pick<
 };
 
 const columnHelper = createColumnHelper<Row>();
+
+// Initial column width from its content (header, header markers, first rows), so the fixed-layout
+// table opens readable instead of every column at the 150px default. The user's drag-resize state
+// overrides it. Mono 14px is ~8.5px per char; the constant covers px-3 padding + the sort glyph.
+const CHAR_PX = 8.5;
+const CELL_CHROME_PX = 34;
+const MIN_COLUMN_PX = 64;
+const MAX_COLUMN_PX = 480;
+const SIZE_SAMPLE_ROWS = 50;
+
+function initialColumnSize(
+  name: string,
+  index: number,
+  rows: Cell[][],
+  meta: ColumnMeta | undefined,
+): number {
+  let longest = name.length + 2;
+  if (meta) {
+    longest = Math.max(longest, Math.ceil(columnMarkers(meta).length * 0.75));
+  }
+  for (const row of rows.slice(0, SIZE_SAMPLE_ROWS)) {
+    const value = row[index] ?? null;
+    longest = Math.max(longest, value === null ? 6 : value.length);
+  }
+  return Math.min(
+    MAX_COLUMN_PX,
+    Math.max(MIN_COLUMN_PX, Math.round(longest * CHAR_PX + CELL_CHROME_PX)),
+  );
+}
 
 // Test-only render counter (perf-probe): asserts the memo absorbs an unrelated chrome toggle. The
 // grid must NOT re-render when the sidebar/console toggles - see the shortcuts-as-prop note below.
@@ -220,6 +250,7 @@ function DataGridImpl({
   foreignKeys,
   onFollowForeignKey,
   shortcuts,
+  columnTypes,
 }: {
   columns: string[];
   rows: Cell[][];
@@ -267,6 +298,9 @@ function DataGridImpl({
   // settings value, and a context consumer would re-render all 200 rows despite memo. The callers'
   // `settings.shortcuts` ref is stable across a chrome write, so memo absorbs the toggle.
   shortcuts: ShortcutOverrides;
+  // Per-column data type labels for grids without ColumnMeta (the SQL result pane). Only colours the
+  // cells by kind (cell-kind.ts) - no header markers. columnMeta.dataType wins when both are given.
+  columnTypes?: Record<string, string>;
 }) {
   const [editing, setEditing] = useState<{
     rowIndex: number;
@@ -310,6 +344,22 @@ function DataGridImpl({
     });
   };
   const containerRef = useRef<HTMLDivElement>(null);
+  // Set while a column resize drag is in progress (and until the click that ends it): the mouseup of
+  // a drag that ends over the header would otherwise fire a header click and toggle the sort.
+  const isResizingRef = useRef(false);
+  const startResize =
+    (handler: (event: unknown) => void) => (event: unknown) => {
+      isResizingRef.current = true;
+      window.addEventListener(
+        "mouseup",
+        () =>
+          setTimeout(() => {
+            isResizingRef.current = false;
+          }),
+        { once: true },
+      );
+      handler(event);
+    };
   const activeCellRef = useRef<HTMLTableCellElement>(null);
   __dataGridRenderCount.value += 1;
 
@@ -410,14 +460,28 @@ function DataGridImpl({
 
   const defs = useMemo(
     () =>
-      columns.map((name) =>
+      columns.map((name, index) =>
         columnHelper.accessor((row) => row[name], {
           id: name,
           header: name,
+          size: initialColumnSize(name, index, rows, columnMeta?.[name]),
           cell: (info) => renderCell(info.getValue()),
         }),
       ),
-    [columns],
+    [columns, rows, columnMeta],
+  );
+
+  const kindClass = useMemo(
+    () =>
+      Object.fromEntries(
+        columns.map((name) => [
+          name,
+          CELL_KIND_CLASS[
+            cellKindOf(columnMeta?.[name]?.dataType || columnTypes?.[name])
+          ],
+        ]),
+      ) as Record<string, string>,
+    [columns, columnMeta, columnTypes],
   );
 
   const grid = useReactTable({
@@ -448,9 +512,11 @@ function DataGridImpl({
           />
         </div>
       ) : null}
+      {/* Fixed layout + an explicit total width: the column sizes are authoritative, so a drag can
+          shrink a column below its content (auto layout pins a nowrap column to its content width). */}
       <table
-        className="w-full border-collapse text-left text-sm"
-        style={{ minWidth: grid.getTotalSize() }}
+        className="table-fixed border-collapse text-left text-sm"
+        style={{ width: grid.getTotalSize() }}
       >
         <thead>
           {grid.getHeaderGroups().map((headerGroup) => (
@@ -464,7 +530,14 @@ function DataGridImpl({
                     key={header.id}
                     style={{ width: header.getSize() }}
                     onClick={
-                      isSortable ? () => onSortColumn?.(columnId) : undefined
+                      isSortable
+                        ? () => {
+                            if (isResizingRef.current) {
+                              return;
+                            }
+                            onSortColumn?.(columnId);
+                          }
+                        : undefined
                     }
                     // Sticky so vertical scroll keeps the header visible. With border-collapse a
                     // sticky cell's own border scrolls away, so the 1px bottom divider is an inset
@@ -506,8 +579,8 @@ function DataGridImpl({
                     <span
                       aria-hidden="true"
                       data-testid={`resize-${header.column.id}`}
-                      onMouseDown={header.getResizeHandler()}
-                      onTouchStart={header.getResizeHandler()}
+                      onMouseDown={startResize(header.getResizeHandler())}
+                      onTouchStart={startResize(header.getResizeHandler())}
                       onClick={(event) => event.stopPropagation()}
                       className="absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none hover:bg-border"
                     />
@@ -666,7 +739,12 @@ function DataGridImpl({
                             );
                           }
                           return (
-                            <div className="overflow-hidden px-3 py-1.5 text-ellipsis whitespace-nowrap">
+                            <div
+                              className={cn(
+                                "overflow-hidden px-3 py-1.5 text-ellipsis whitespace-nowrap",
+                                kindClass[column],
+                              )}
+                            >
                               {renderCell(dirtyValue)}
                             </div>
                           );

@@ -598,6 +598,7 @@ async fn run_statement(
         return Ok(QueryOutcome {
             statement: statement.to_string(),
             columns: Vec::new(),
+            column_types: Vec::new(),
             rows: Vec::new(),
             rows_affected: 0,
             returns_rows: false,
@@ -613,6 +614,7 @@ async fn run_statement(
     Ok(QueryOutcome {
         statement: statement.to_string(),
         columns,
+        column_types: Vec::new(),
         rows,
         rows_affected: count as u64,
         returns_rows: true,

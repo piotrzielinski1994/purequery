@@ -1126,6 +1126,7 @@ fn non_row_outcome(affected: u64) -> QueryOutcome {
     QueryOutcome {
         statement: String::new(),
         columns: Vec::new(),
+        column_types: Vec::new(),
         rows: Vec::new(),
         rows_affected: affected,
         returns_rows: false,
@@ -1156,17 +1157,23 @@ async fn run_one_statement(conn: &mut MssqlConn, statement: &str) -> Result<Quer
         .map_err(|error| error.to_string())?;
     // Read the column names from the stream metadata BEFORE draining, so a zero-row result still
     // reports its headers (`into_first_result` yields no rows to read them from).
-    let columns: Vec<String> = stream
+    let metadata: Vec<(String, String)> = stream
         .columns()
         .await
         .map_err(|error| error.to_string())?
         .map(|columns| {
             columns
                 .iter()
-                .map(|column| column.name().to_string())
+                .map(|column| {
+                    (
+                        column.name().to_string(),
+                        format!("{:?}", column.column_type()),
+                    )
+                })
                 .collect()
         })
         .unwrap_or_default();
+    let (columns, column_types): (Vec<String>, Vec<String>) = metadata.into_iter().unzip();
     let rows = stream
         .into_first_result()
         .await
@@ -1176,6 +1183,7 @@ async fn run_one_statement(conn: &mut MssqlConn, statement: &str) -> Result<Quer
     Ok(QueryOutcome {
         statement: String::new(),
         columns,
+        column_types,
         rows: data,
         rows_affected: count as u64,
         returns_rows: true,

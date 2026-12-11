@@ -1059,6 +1059,74 @@ pub fn wrap_columns_probe(user_sql: &str) -> String {
 // Turns row_to_json text rows into (column names, string cells). Column order comes from
 // the first row's key order (serde_json keeps insertion order via the preserve_order
 // feature); JSON nulls become None, strings pass through, everything else stringifies.
+// The SQL-result type label of each column for Postgres, whose rows arrive as row_to_json text (the
+// native types are gone): the first non-null value's JSON kind (number/boolean/json), a string
+// refined by shape to date/timestamp/time/uuid, else text. Samples the first rows only.
+const TYPE_SAMPLE_ROWS: usize = 50;
+
+fn json_column_types(json_rows: &[String], columns: &[String]) -> Vec<String> {
+    use serde_json::Value;
+
+    let sample: Vec<Value> = json_rows
+        .iter()
+        .take(TYPE_SAMPLE_ROWS)
+        .filter_map(|raw| serde_json::from_str(raw).ok())
+        .collect();
+    columns
+        .iter()
+        .map(|column| {
+            sample
+                .iter()
+                .filter_map(|row| row.get(column))
+                .find(|value| !value.is_null())
+                .map(json_value_type)
+                .unwrap_or("")
+                .to_string()
+        })
+        .collect()
+}
+
+fn json_value_type(value: &serde_json::Value) -> &'static str {
+    use serde_json::Value;
+
+    match value {
+        Value::Null => "",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(text) => string_shape_type(text),
+        Value::Array(_) | Value::Object(_) => "json",
+    }
+}
+
+fn string_shape_type(text: &str) -> &'static str {
+    let bytes = text.as_bytes();
+    let digits = |from: usize, to: usize| {
+        (from..to).all(|i| bytes.get(i).is_some_and(u8::is_ascii_digit))
+    };
+    let at = |i: usize, expected: u8| bytes.get(i) == Some(&expected);
+    if digits(0, 4) && at(4, b'-') && digits(5, 7) && at(7, b'-') && digits(8, 10) {
+        if bytes.len() == 10 {
+            return "date";
+        }
+        if (at(10, b'T') || at(10, b' ')) && digits(11, 13) && at(13, b':') {
+            return "timestamp";
+        }
+        return "text";
+    }
+    if digits(0, 2) && at(2, b':') && digits(3, 5) && at(5, b':') && digits(6, 8) {
+        return "time";
+    }
+    let is_uuid = bytes.len() == 36
+        && bytes.iter().enumerate().all(|(i, byte)| match i {
+            8 | 13 | 18 | 23 => *byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        });
+    if is_uuid {
+        return "uuid";
+    }
+    "text"
+}
+
 fn parse_json_rows(
     json_rows: &[String],
 ) -> Result<(Vec<String>, Vec<Vec<Option<String>>>), String> {
@@ -1094,6 +1162,9 @@ pub struct QueryOutcome {
     // frontend logs each statement to History on its own rather than repeating the whole buffer.
     pub statement: String,
     pub columns: Vec<String>,
+    // Per-column data type label (engine-specific, "" when unknown), aligned with `columns`. The
+    // frontend only uses it to colour result cells by kind (text/number/boolean/temporal).
+    pub column_types: Vec<String>,
     pub rows: Vec<Vec<Option<String>>>,
     pub rows_affected: u64,
     pub returns_rows: bool,
@@ -1227,6 +1298,7 @@ fn non_row_outcome(affected: u64) -> QueryOutcome {
     QueryOutcome {
         statement: String::new(),
         columns: Vec::new(),
+        column_types: Vec::new(),
         rows: Vec::new(),
         rows_affected: affected,
         returns_rows: false,
@@ -1266,6 +1338,7 @@ async fn run_query_postgres(
         .filter_map(|row| row.try_get::<Option<String>, _>(0).ok().flatten())
         .collect();
     let (mut columns, rows) = parse_json_rows(&json_rows)?;
+    let mut column_types = json_column_types(&json_rows, &columns);
 
     // Zero rows -> row_to_json emitted no keys, so we have no column names. Probe for them
     // so the result grid still shows the table's column headers (matching the table card).
@@ -1279,12 +1352,14 @@ async fn run_query_postgres(
             .filter_map(|row| row.try_get::<Option<String>, _>(0).ok().flatten())
             .collect();
         columns = parse_json_rows(&probe_json)?.0;
+        column_types = vec![String::new(); columns.len()];
     }
 
     let count = rows.len();
     Ok(QueryOutcome {
         statement: String::new(),
         columns,
+        column_types,
         rows,
         rows_affected: count as u64,
         returns_rows: true,
@@ -1325,9 +1400,11 @@ async fn fetch_plain_text_rows(
         .collect();
 
     let count = rows.len();
+    let column_types = vec!["text".to_string(); columns.len()];
     Ok(QueryOutcome {
         statement: String::new(),
         columns,
+        column_types,
         rows,
         rows_affected: count as u64,
         returns_rows: true,
@@ -1345,7 +1422,7 @@ async fn run_query_prepared(
     sql: &str,
     limit: u32,
 ) -> Result<QueryOutcome, String> {
-    use sqlx::{Column, Executor, Statement};
+    use sqlx::{Column, Executor, Statement, TypeInfo};
 
     let prepared = (&mut *connection)
         .prepare(sql.trim().trim_end_matches(';'))
@@ -1355,6 +1432,11 @@ async fn run_query_prepared(
         .columns()
         .iter()
         .map(|column| column.name().to_string())
+        .collect();
+    let column_types: Vec<String> = prepared
+        .columns()
+        .iter()
+        .map(|column| column.type_info().name().to_string())
         .collect();
 
     if columns.is_empty() {
@@ -1382,6 +1464,7 @@ async fn run_query_prepared(
     Ok(QueryOutcome {
         statement: String::new(),
         columns,
+        column_types,
         rows,
         rows_affected: count as u64,
         returns_rows: true,
@@ -2517,7 +2600,8 @@ mod tests {
         build_mutation, build_rows_query, build_update_query, build_update_query_value, build_url,
         cancel_query, catalog_query, column_types_query, columns_query, constraint_query,
         database_objects_query, fold_foreign_keys, fold_indexes, foreign_key_query, group_schema,
-        index_query, is_row_returning, is_subquery_wrappable, nullable_query, parse_json_rows,
+        index_query, is_row_returning, is_subquery_wrappable, json_column_types, nullable_query,
+        parse_json_rows,
         pk_regclass_bind, primary_key_query, qualified_table, quote_identifier, schema_query,
         split_sql_statements, structure_columns_query, views_query, with_pool, wrap_columns_probe,
         wrap_select_as_json, wrap_select_as_text, ConnectionConfig, DbEngine, ObjectKind,
@@ -3383,6 +3467,23 @@ mod tests {
                     Some("2026-06-20T13:00:00".to_string()),
                 ],
             ]
+        );
+    }
+
+    // behavior (result column types come from the first non-null JSON value, strings refined by shape)
+    #[test]
+    fn should_derive_column_types_from_json_values() {
+        let json = vec![
+            r#"{"id":1,"ok":null,"name":"Ada","at":"2026-06-20T13:00:00","day":"2026-06-20","t":"13:00:00","u":"bc23fcc2-61a4-450b-8b51-0ea55b16a427","doc":{"a":1},"none":null}"#.to_string(),
+            r#"{"id":2,"ok":true,"name":"Linus","at":null,"day":null,"t":null,"u":null,"doc":null,"none":null}"#.to_string(),
+        ];
+        let columns: Vec<String> = ["id", "ok", "name", "at", "day", "t", "u", "doc", "none"]
+            .iter()
+            .map(|column| column.to_string())
+            .collect();
+        assert_eq!(
+            json_column_types(&json, &columns),
+            vec!["number", "boolean", "text", "timestamp", "date", "time", "uuid", "json", ""]
         );
     }
 
