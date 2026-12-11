@@ -1,6 +1,5 @@
 import {
   Button,
-  cn,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -28,7 +27,6 @@ import {
   copySqlToClipboard,
   DataGrid,
   exportRowsToFile,
-  renderCell,
 } from "@/components/workspace/data-grid";
 import { JsonView } from "@/components/workspace/json-view";
 import {
@@ -40,6 +38,7 @@ import {
   queryPreview,
   rowsToInsertSql,
 } from "@/components/workspace/query-preview";
+import { RecordView } from "@/components/workspace/record-view";
 import { SqlEditor } from "@/components/workspace/sql-editor";
 import { StructureView } from "@/components/workspace/structure-view";
 import {
@@ -151,81 +150,6 @@ function DocumentEditorDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function RecordView({
-  columns,
-  row,
-  isDirtyColumn,
-  editable = false,
-  onCommitEdit,
-}: {
-  columns: string[];
-  row: Cell[];
-  isDirtyColumn: (column: string) => boolean;
-  editable?: boolean;
-  onCommitEdit?: (column: string, value: string) => void;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  return (
-    <ul aria-label="Record" className="flex flex-col text-sm">
-      {columns.map((name, index) => {
-        const isEditing = editable && editing === name;
-        return (
-          <li key={name} className="flex border-b last:border-0">
-            <span className="w-48 shrink-0 border-r px-3 py-1.5 font-mono font-medium break-all text-muted-foreground">
-              {name}
-            </span>
-            <span
-              onDoubleClick={() => {
-                if (editable) {
-                  setEditing(name);
-                }
-              }}
-              className="flex-1 px-0 py-0 font-mono break-all"
-            >
-              {isEditing ? (
-                <input
-                  aria-label={`Edit ${name}`}
-                  autoFocus
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  data-1p-ignore
-                  data-lpignore="true"
-                  defaultValue={row[index] ?? ""}
-                  onBlur={(event) => {
-                    onCommitEdit?.(name, event.target.value);
-                    setEditing(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      onCommitEdit?.(name, event.currentTarget.value);
-                      setEditing(null);
-                    }
-                    if (event.key === "Escape") {
-                      setEditing(null);
-                    }
-                  }}
-                  className="w-full bg-background px-3 py-1.5 font-mono outline-none"
-                />
-              ) : (
-                <span
-                  className={cn(
-                    "block px-3 py-1.5",
-                    isDirtyColumn(name) && "bg-amber-500/15",
-                  )}
-                >
-                  {renderCell(row[index] ?? null)}
-                </span>
-              )}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -391,6 +315,14 @@ function TableView({
     [columns, rows, exportBase],
   );
 
+  const recordDataTypes = useMemo(
+    () =>
+      Object.fromEntries(
+        columns.map((column) => [column, columnMeta?.[column]?.dataType]),
+      ),
+    [columns, columnMeta],
+  );
+
   // The JSON view owns its own scroll + a pinned Save/Discard footer, so it must fill the height
   // directly - NOT inside a ScrollArea (that grows the editor to its full content height and pushes
   // the footer off-screen). The grid/record views keep the ScrollArea, owned here so each view
@@ -410,6 +342,7 @@ function TableView({
           columns={columns}
           row={columns.map((column) => editValueAt(index, column))}
           isDirtyColumn={(column) => isDirtyAt(index, column)}
+          dataTypes={recordDataTypes}
           editable={editable}
           onCommitEdit={(column, value) => onCommitEdit(index, column, value)}
         />

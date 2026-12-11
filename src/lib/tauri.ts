@@ -148,6 +148,8 @@ export type QueryOutcome = {
   statement: string;
   columns: string[];
   rows: (string | null)[][];
+  // Per-column data type label (engine-specific, may be "" when unknown) - colours result cells.
+  columnTypes?: string[];
   rowsAffected: number;
   returnsRows: boolean;
   message: string;

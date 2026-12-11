@@ -734,9 +734,14 @@ pub async fn apply_mutations(
 fn documents_outcome(statement: String, documents: &[Document]) -> QueryOutcome {
     let (columns, rows) = flatten_documents(documents);
     let count = rows.len();
+    let column_types = columns
+        .iter()
+        .map(|column| column.data_type.clone())
+        .collect();
     QueryOutcome {
         statement,
         columns: columns.into_iter().map(|column| column.name).collect(),
+        column_types,
         rows,
         rows_affected: count as u64,
         returns_rows: true,
@@ -896,6 +901,7 @@ fn write_outcome(statement: String, affected: u64, verb: &str) -> QueryOutcome {
     QueryOutcome {
         statement,
         columns: Vec::new(),
+        column_types: Vec::new(),
         rows: Vec::new(),
         rows_affected: affected,
         returns_rows: false,

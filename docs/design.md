@@ -39,7 +39,8 @@ UI design rules for this app. Entries are about *visual language and interaction
 
 ## Tables / grids
 
-- One grid component, reused everywhere a result set is shown. All grids look identical: same row height, padding, header treatment, single-line cells (`overflow-hidden text-ellipsis whitespace-nowrap`), resizable columns.
+- One grid component, reused everywhere a result set is shown. All grids look identical: same row height, padding, header treatment, single-line cells (`overflow-hidden text-ellipsis whitespace-nowrap`), resizable columns. The table is `table-fixed` with `width = getTotalSize()` so a drag can shrink a column below its content; initial widths come from the header + first rows (clamped 64-480px).
+- **Cell values are coloured by column type kind** ([src/lib/workspace/cell-kind.ts](../src/lib/workspace/cell-kind.ts) `cellKindOf`): text green, number blue, boolean orange, date/time purple, anything else (uuid, json, binary, arrays) default foreground; NULL stays muted. Same concrete Tailwind scales as the Logs tab. Applied identically in the grid and the record view; FK links keep `text-primary`.
 - Headers always render, even for an empty result, so the column structure stays visible; show an empty-state message ("No rows.") beneath the header row, not instead of it.
 - NULL renders as a dim `[NULL]`, visually distinct from an empty string.
 - Edited/dirty cells get a subtle highlight (`bg-amber-500/15`), applied identically in every view (list and single-record).
