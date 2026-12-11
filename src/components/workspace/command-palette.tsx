@@ -32,6 +32,7 @@ type CommandPaletteProps = {
   onOpenChange: (open: boolean) => void;
   onNewFolder: () => void;
   onOpenWorkspace: () => void;
+  onOpenSettings: () => void;
   onResizePanel: (deltaPct: number) => void;
   onPaneAction: (action: PaneActionId) => void;
 };
@@ -68,6 +69,7 @@ export function CommandPalette({
   onOpenChange,
   onNewFolder,
   onOpenWorkspace,
+  onOpenSettings,
   onResizePanel,
   onPaneAction,
 }: CommandPaletteProps) {
@@ -130,6 +132,7 @@ export function CommandPalette({
   const handlers: Record<PaletteCommandId, () => void> = {
     "quick-open": openQuickOpen,
     "open-workspace": onOpenWorkspace,
+    "open-settings": onOpenSettings,
     "new-database": addDatabase,
     "new-folder": onNewFolder,
     "close-tab": closeActiveTab,

@@ -302,6 +302,12 @@ const CASES: Case[] = [
     line: /^layout: panel resize group=\S+ delta=\S+/,
   },
   {
+    id: "open-settings",
+    arrange: tableScene,
+    fire: () => press({ key: ",", ctrlKey: true }),
+    line: /^nav: open settings\b/,
+  },
+  {
     id: "toggle-theme",
     arrange: tableScene,
     fire: () => press({ key: "l", ctrlKey: true, shiftKey: true }),
