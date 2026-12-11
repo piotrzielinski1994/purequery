@@ -75,6 +75,20 @@ async function reachState(id: PaletteCommandId, user: User) {
     await waitForShell();
     return;
   }
+  if (id.startsWith("focus-pane-") || id === "close-pane") {
+    renderApp({ openTabIds: ["db-app"], activeTabId: "db-app" });
+    await waitForShell();
+    fireEvent.keyDown(window, {
+      key: "\\",
+      code: "Backslash",
+      ctrlKey: true,
+      altKey: true,
+    });
+    await waitFor(() =>
+      expect(screen.getAllByRole("region", { name: "Pane" })).toHaveLength(2),
+    );
+    return;
+  }
   await reachTableWithHistory(user);
   if (id === "nav-forward") {
     await user.click(screen.getByRole("button", { name: "probe: go back" }));

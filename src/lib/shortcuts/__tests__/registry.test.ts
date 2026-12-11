@@ -27,6 +27,13 @@ const EXPECTED_BY_SCOPE: Record<ShortcutScope, ShortcutActionId[]> = {
     "nav-forward",
     "panel-expand",
     "panel-shrink",
+    "split-pane-right",
+    "split-pane-down",
+    "focus-pane-left",
+    "focus-pane-right",
+    "focus-pane-up",
+    "focus-pane-down",
+    "close-pane",
   ],
   tab: ["next-tab", "prev-tab", "close-tab", "close-other-tabs"],
   grid: [

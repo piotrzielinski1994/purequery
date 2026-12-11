@@ -149,6 +149,7 @@ export function WorkspaceLoader({
         initialExpandedIds={settings.expandedIds}
         initialOpenTabIds={settings.openTabIds}
         initialActiveTabId={settings.activeTabId ?? undefined}
+        initialPanes={settings.panes}
         onPersist={persistChrome}
         onTreeChange={() => {}}
         onOpenWorkspace={openWorkspace}
@@ -171,6 +172,7 @@ export function WorkspaceLoader({
       initialExpandedIds={settings.expandedIds}
       initialOpenTabIds={settings.openTabIds}
       initialActiveTabId={settings.activeTabId ?? undefined}
+      initialPanes={settings.panes}
       onPersist={persistChrome}
       onTreeChange={(tree) => {
         fs.writeWorkspace(

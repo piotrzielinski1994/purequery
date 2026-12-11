@@ -47,6 +47,23 @@ import {
   type NavState,
   pushNavigation,
 } from "@/lib/workspace/nav-history";
+import {
+  closeAllTabs as closeAllPaneTabs,
+  closeOtherTabs as closeOtherPaneTabs,
+  closeTab as closePaneTab,
+  focusedPane,
+  focusPane as focusPaneIn,
+  openTab,
+  type PaneDirection,
+  type PanesState,
+  paneInDirection,
+  removePane,
+  removeTabEverywhere,
+  setDatabaseTab as setPaneDatabaseTab,
+  setSplitRatio,
+  singlePane,
+  splitPane as splitPaneIn,
+} from "@/lib/workspace/panes";
 import { insertNode } from "@/lib/workspace/tree-edit";
 import { flattenSelectable, rangeBetween } from "@/lib/workspace/tree-select";
 
@@ -138,6 +155,20 @@ type WorkspaceContextValue = {
   history: HistoryEntry[];
   splitOrientation: SplitOrientation;
   toggleSplitOrientation: () => void;
+  // Content panes (tmux-like splits). The tab fields above (openTabIds/activeTabId/activeNode/
+  // activeDatabaseTab) and the tab actions read/act on the FOCUSED pane; PaneScope re-provides them
+  // for one pane's subtree. updatePanes is the raw functional setter PaneScope builds on.
+  panes: PanesState;
+  updatePanes: (update: (state: PanesState) => PanesState) => void;
+  focusPane: (paneId: string) => void;
+  // Splits the focused pane (horizontal = new pane on the right, vertical = below); returns the new
+  // pane id.
+  splitPane: (orientation: SplitOrientation) => string;
+  // Closes the focused pane with its tabs; returns the pane that takes the focus.
+  closePane: () => string;
+  // Focuses the neighbour pane in a direction; returns its id, or null when there is none.
+  focusPaneInDirection: (direction: PaneDirection) => string | null;
+  setPaneSplitRatio: (splitId: string, ratio: number) => void;
   layouts: Settings["layouts"];
   saveLayout: (group: PanelGroupKey, layout: PanelLayout) => void;
   registerPanelGroup: (
@@ -326,6 +357,25 @@ type QuickOpenContextValue = {
 };
 
 const QuickOpenContext = createContext<QuickOpenContextValue | null>(null);
+
+// Per-pane JSON / Structure view toggles. The top-level JsonView/StructureView contexts expose the
+// focused pane's pair (palette + global readers); PaneScope re-provides its own pane's pair.
+type PaneViewsContextValue = {
+  jsonView: (paneId: string) => JsonViewContextValue;
+  structureView: (paneId: string) => StructureViewContextValue;
+};
+
+const PaneViewsContext = createContext<PaneViewsContextValue | null>(null);
+
+// Which pane a component renders in. Absent (outside any PaneScope) reads as focused, so surfaces
+// rendered without panes (tests, isolated cards) keep their window-level shortcuts.
+type PaneContextValue = {
+  paneId: string;
+  isFocused: boolean;
+  paneCount: number;
+};
+
+const PaneContext = createContext<PaneContextValue | null>(null);
 
 // The application file-log stream (F18). Lines are pushed from tauri-plugin-log's Webview target
 // and can arrive on every query/mutation, so - like the chrome/view toggles above - this lives in
@@ -870,6 +920,8 @@ type WorkspaceProviderProps = {
   initialExpandedIds?: string[];
   initialActiveTabId?: string;
   initialOpenTabIds?: string[];
+  // Persisted pane layout; absent -> one pane holding initialOpenTabIds/initialActiveTabId.
+  initialPanes?: PanesState;
   initialConnections?: [string, ConnectionConfig][];
   initialConnectionStatus?: [string, ConnectionStatus][];
   initialSidebarHidden?: boolean;
@@ -900,6 +952,7 @@ export function WorkspaceProvider({
   initialExpandedIds = [],
   initialActiveTabId,
   initialOpenTabIds,
+  initialPanes,
   initialConnections = [],
   initialConnectionStatus = [],
   initialSidebarHidden = false,
@@ -936,14 +989,20 @@ export function WorkspaceProvider({
   const [selectAnchorId, setSelectAnchorId] = useState<string | null>(null);
   // The node currently being renamed inline in the sidebar (null = none).
   const [renamingNodeId, setRenamingNodeId] = useState<string | null>(null);
-  const [openTabIds, setOpenTabIds] = useState<string[]>(
-    initialOpenTabIds ?? (initialActiveTabId ? [initialActiveTabId] : []),
+  const [panes, setPanes] = useState<PanesState>(
+    () =>
+      initialPanes ??
+      singlePane(
+        initialOpenTabIds ?? (initialActiveTabId ? [initialActiveTabId] : []),
+        initialActiveTabId ?? null,
+      ),
   );
-  const [activeTabId, setActiveTabId] = useState<string | null>(
-    initialActiveTabId ?? null,
-  );
-  const [activeDatabaseTab, setActiveDatabaseTab] =
-    useState<DatabaseTab>("sql");
+  const {
+    tabIds: openTabIds,
+    activeTabId,
+    databaseTab: activeDatabaseTab,
+  } = focusedPane(panes);
+  const focusedPaneId = panes.focusedPaneId;
   const [pendingEdits, setPendingEdits] = useState<PendingMutation[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [sqlBuffers, setSqlBuffers] = useState<Map<string, string>>(
@@ -995,8 +1054,14 @@ export function WorkspaceProvider({
   );
   const [pendingPanelFocus, setPendingPanelFocus] =
     useState<PanelFocusTarget>(null);
-  const [isJsonView, setIsJsonView] = useState(initialJsonView);
-  const [isStructureView, setIsStructureView] = useState(false);
+  // JSON / Structure view toggles are per pane (two tables side by side toggle independently),
+  // keyed by pane id; a pane with no entry uses the default.
+  const [jsonViewByPane, setJsonViewByPane] = useState<Map<string, boolean>>(
+    () => new Map(),
+  );
+  const [structureViewByPane, setStructureViewByPane] = useState<
+    Map<string, boolean>
+  >(() => new Map());
   const [isMockDataOpen, setIsMockDataOpen] = useState(initialMockDataOpen);
   const [isQuickOpenOpen, setIsQuickOpenOpen] = useState(initialQuickOpenOpen);
 
@@ -1192,30 +1257,14 @@ export function WorkspaceProvider({
         return;
       }
       log.info(`tab: open node_id=${id}`);
-      setOpenTabIds((current) =>
-        current.includes(id) ? current : [...current, id],
-      );
-      setActiveTabId(id);
+      setPanes((current) => openTab(current, current.focusedPaneId, id));
     };
 
     const closeTab = (id: string) => {
       if (openTabIds.includes(id)) {
         log.info(`tab: close node_id=${id}`);
       }
-      setOpenTabIds((current) => {
-        const index = current.indexOf(id);
-        if (index === -1) {
-          return current;
-        }
-        const next = current.filter((openId) => openId !== id);
-        setActiveTabId((active) => {
-          if (active !== id) {
-            return active;
-          }
-          return next[Math.min(index, next.length - 1)] ?? null;
-        });
-        return next;
-      });
+      setPanes((current) => closePaneTab(current, current.focusedPaneId, id));
     };
 
     // Remove one or more tree nodes in a single pass: drop each from the tree, close any tab a
@@ -1240,7 +1289,7 @@ export function WorkspaceProvider({
         });
         return next;
       });
-      removedDbIds.forEach(closeTab);
+      setPanes((current) => removedDbIds.reduce(removeTabEverywhere, current));
       if (removedDbIds.length > 0) {
         setConnectionsMap((current) => {
           const next = new Map(current);
@@ -1301,21 +1350,23 @@ export function WorkspaceProvider({
         setExpandedIds((current) => new Set([...current, ...selectedIds]));
       },
       openNode,
-      setActiveTab: setActiveTabId,
+      setActiveTab: (id) =>
+        setPanes((current) => openTab(current, current.focusedPaneId, id)),
       closeTab,
       closeOtherTabs: (keepId) => {
         log.info(`tab: close others keep_id=${keepId}`);
-        setOpenTabIds((current) =>
-          current.includes(keepId) ? [keepId] : current,
+        setPanes((current) =>
+          closeOtherPaneTabs(current, current.focusedPaneId, keepId),
         );
-        setActiveTabId((active) => (active === keepId ? active : keepId));
       },
       closeAllTabs: () => {
         log.info(`tab: close all count=${openTabIds.length}`);
-        setOpenTabIds([]);
-        setActiveTabId(null);
+        setPanes((current) => closeAllPaneTabs(current, current.focusedPaneId));
       },
-      setDatabaseTab: setActiveDatabaseTab,
+      setDatabaseTab: (tab) =>
+        setPanes((current) =>
+          setPaneDatabaseTab(current, current.focusedPaneId, tab),
+        ),
       newTab: () => log.info("tab: new"),
       addDatabase: (parentId) => {
         const id = crypto.randomUUID();
@@ -1336,11 +1387,13 @@ export function WorkspaceProvider({
           setExpandedIds((current) => new Set(current).add(parentId));
         }
         setConnectionStatusMap((current) => new Map(current).set(id, "idle"));
-        setOpenTabIds((current) =>
-          current.includes(id) ? current : [...current, id],
+        setPanes((current) =>
+          setPaneDatabaseTab(
+            openTab(current, current.focusedPaneId, id),
+            current.focusedPaneId,
+            "settings",
+          ),
         );
-        setActiveTabId(id);
-        setActiveDatabaseTab("settings");
       },
       addFolder: (name) => {
         const id = crypto.randomUUID();
@@ -1630,6 +1683,36 @@ export function WorkspaceProvider({
           current === "horizontal" ? "vertical" : "horizontal",
         );
       },
+      panes,
+      updatePanes: setPanes,
+      focusPane: (paneId) =>
+        setPanes((current) => focusPaneIn(current, paneId)),
+      splitPane: (orientation) => {
+        const paneId = crypto.randomUUID();
+        log.info(`layout: split pane orientation=${orientation}`);
+        setPanes((current) =>
+          splitPaneIn(current, current.focusedPaneId, orientation, {
+            paneId,
+            splitId: crypto.randomUUID(),
+          }),
+        );
+        return paneId;
+      },
+      closePane: () => {
+        log.info("layout: close pane");
+        setPanes((current) => removePane(current, current.focusedPaneId));
+        return removePane(panes, panes.focusedPaneId).focusedPaneId;
+      },
+      focusPaneInDirection: (direction) => {
+        const target = paneInDirection(panes, panes.focusedPaneId, direction);
+        if (target !== null) {
+          log.info(`layout: focus pane direction=${direction}`);
+          setPanes((current) => focusPaneIn(current, target));
+        }
+        return target;
+      },
+      setPaneSplitRatio: (splitId, ratio) =>
+        setPanes((current) => setSplitRatio(current, splitId, ratio)),
       layouts: layoutsSeed,
       saveLayout,
       registerPanelGroup,
@@ -1637,6 +1720,7 @@ export function WorkspaceProvider({
       onOpenWorkspace,
     };
   }, [
+    panes,
     layoutsSeed,
     saveLayout,
     registerPanelGroup,
@@ -1715,26 +1799,46 @@ export function WorkspaceProvider({
     [isSidebarVisible, isConsoleVisible, pendingPanelFocus],
   );
 
+  const paneViewsValue = useMemo<PaneViewsContextValue>(() => {
+    const isJsonViewIn = (paneId: string) =>
+      jsonViewByPane.get(paneId) ?? initialJsonView;
+    const isStructureViewIn = (paneId: string) =>
+      structureViewByPane.get(paneId) ?? false;
+    return {
+      jsonView: (paneId) => ({
+        isJsonView: isJsonViewIn(paneId),
+        toggleJsonView: () => {
+          log.info(`table: json view ${isJsonViewIn(paneId) ? "off" : "on"}`);
+          setJsonViewByPane((current) =>
+            new Map(current).set(
+              paneId,
+              !(current.get(paneId) ?? initialJsonView),
+            ),
+          );
+        },
+      }),
+      structureView: (paneId) => ({
+        isStructureView: isStructureViewIn(paneId),
+        toggleStructureView: () => {
+          log.info(
+            `table: structure view ${isStructureViewIn(paneId) ? "off" : "on"}`,
+          );
+          setStructureViewByPane((current) =>
+            new Map(current).set(paneId, !(current.get(paneId) ?? false)),
+          );
+        },
+      }),
+    };
+  }, [jsonViewByPane, structureViewByPane, initialJsonView]);
+
   const jsonViewValue = useMemo<JsonViewContextValue>(
-    () => ({
-      isJsonView,
-      toggleJsonView: () => {
-        log.info(`table: json view ${isJsonView ? "off" : "on"}`);
-        setIsJsonView((current) => !current);
-      },
-    }),
-    [isJsonView],
+    () => paneViewsValue.jsonView(focusedPaneId),
+    [paneViewsValue, focusedPaneId],
   );
 
   const structureViewValue = useMemo<StructureViewContextValue>(
-    () => ({
-      isStructureView,
-      toggleStructureView: () => {
-        log.info(`table: structure view ${isStructureView ? "off" : "on"}`);
-        setIsStructureView((current) => !current);
-      },
-    }),
-    [isStructureView],
+    () => paneViewsValue.structureView(focusedPaneId),
+    [paneViewsValue, focusedPaneId],
   );
 
   const mockDataValue = useMemo<MockDataContextValue>(
@@ -1778,6 +1882,7 @@ export function WorkspaceProvider({
       expandedIds: [...expandedIds],
       openTabIds,
       activeTabId,
+      panes,
     }),
     [
       isSidebarVisible,
@@ -1787,6 +1892,7 @@ export function WorkspaceProvider({
       expandedIds,
       openTabIds,
       activeTabId,
+      panes,
     ],
   );
 
@@ -1836,7 +1942,9 @@ export function WorkspaceProvider({
             <MockDataContext.Provider value={mockDataValue}>
               <QuickOpenContext.Provider value={quickOpenValue}>
                 <LogLinesContext.Provider value={logLinesValue}>
-                  {children}
+                  <PaneViewsContext.Provider value={paneViewsValue}>
+                    {children}
+                  </PaneViewsContext.Provider>
                 </LogLinesContext.Provider>
               </QuickOpenContext.Provider>
             </MockDataContext.Provider>
@@ -1918,4 +2026,90 @@ export function useLogLines(): LogLinesContextValue {
       clearLogLines: () => {},
     }
   );
+}
+
+// Re-provides the workspace for ONE pane's subtree: the tab fields + tab actions point at that pane
+// (not the focused one), so the tab bar and the cards render unchanged inside each pane.
+export function PaneScope({
+  paneId,
+  children,
+}: {
+  paneId: string;
+  children: ReactNode;
+}) {
+  const workspace = useWorkspace();
+  const paneViews = useContext(PaneViewsContext);
+  const { panes, updatePanes, nodesById } = workspace;
+  const pane = panes.panes[paneId];
+  const value = useMemo<WorkspaceContextValue | null>(() => {
+    if (!pane) {
+      return null;
+    }
+    return {
+      ...workspace,
+      openTabIds: pane.tabIds,
+      activeTabId: pane.activeTabId,
+      activeDatabaseTab: pane.databaseTab,
+      activeNode:
+        pane.activeTabId !== null
+          ? (nodesById.get(pane.activeTabId) ?? null)
+          : null,
+      setActiveTab: (id) =>
+        updatePanes((current) =>
+          openTab(focusPaneIn(current, paneId), paneId, id),
+        ),
+      closeTab: (id) => {
+        log.info(`tab: close node_id=${id}`);
+        updatePanes((current) => closePaneTab(current, paneId, id));
+      },
+      closeOtherTabs: (keepId) => {
+        log.info(`tab: close others keep_id=${keepId}`);
+        updatePanes((current) => closeOtherPaneTabs(current, paneId, keepId));
+      },
+      closeAllTabs: () => {
+        log.info(`tab: close all count=${pane.tabIds.length}`);
+        updatePanes((current) => closeAllPaneTabs(current, paneId));
+      },
+      setDatabaseTab: (tab) =>
+        updatePanes((current) => setPaneDatabaseTab(current, paneId, tab)),
+    };
+  }, [workspace, pane, paneId, nodesById, updatePanes]);
+  const isFocused = panes.focusedPaneId === paneId;
+  const paneCount = Object.keys(panes.panes).length;
+  const paneValue = useMemo(
+    () => ({ paneId, isFocused, paneCount }),
+    [paneId, isFocused, paneCount],
+  );
+  const jsonView = useMemo(
+    () => paneViews?.jsonView(paneId) ?? null,
+    [paneViews, paneId],
+  );
+  const structureView = useMemo(
+    () => paneViews?.structureView(paneId) ?? null,
+    [paneViews, paneId],
+  );
+  if (value === null) {
+    return null;
+  }
+  return (
+    <WorkspaceContext.Provider value={value}>
+      <PaneContext.Provider value={paneValue}>
+        <JsonViewContext.Provider value={jsonView}>
+          <StructureViewContext.Provider value={structureView}>
+            {children}
+          </StructureViewContext.Provider>
+        </JsonViewContext.Provider>
+      </PaneContext.Provider>
+    </WorkspaceContext.Provider>
+  );
+}
+
+export function usePane(): PaneContextValue | null {
+  return useContext(PaneContext);
+}
+
+// Window-level shortcut listeners inside a card act only in the focused pane, else two panes showing
+// tables would both react to one keystroke.
+export function useIsPaneFocused(): boolean {
+  return useContext(PaneContext)?.isFocused ?? true;
 }

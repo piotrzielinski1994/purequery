@@ -23,6 +23,13 @@ export type ShortcutActionId =
   | "nav-forward"
   | "close-tab"
   | "close-other-tabs"
+  | "split-pane-right"
+  | "split-pane-down"
+  | "focus-pane-left"
+  | "focus-pane-right"
+  | "focus-pane-up"
+  | "focus-pane-down"
+  | "close-pane"
   | "toggle-record-view"
   | "toggle-json-view"
   | "toggle-structure-view"
@@ -216,6 +223,55 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     description: "Close every open tab except the active one.",
     defaultHotkey: "Mod+Alt+W",
     scope: "tab",
+  },
+  {
+    id: "split-pane-right",
+    name: "Split pane right",
+    description: "Open the active tab in a new pane to the right.",
+    defaultHotkey: "Mod+Alt+\\",
+    scope: "global",
+  },
+  {
+    id: "split-pane-down",
+    name: "Split pane down",
+    description: "Open the active tab in a new pane below.",
+    defaultHotkey: "Mod+Alt+Shift+\\",
+    scope: "global",
+  },
+  {
+    id: "focus-pane-left",
+    name: "Focus pane left",
+    description: "Move focus to the pane on the left.",
+    defaultHotkey: "Mod+Alt+ArrowLeft",
+    scope: "global",
+  },
+  {
+    id: "focus-pane-right",
+    name: "Focus pane right",
+    description: "Move focus to the pane on the right.",
+    defaultHotkey: "Mod+Alt+ArrowRight",
+    scope: "global",
+  },
+  {
+    id: "focus-pane-up",
+    name: "Focus pane up",
+    description: "Move focus to the pane above.",
+    defaultHotkey: "Mod+Alt+ArrowUp",
+    scope: "global",
+  },
+  {
+    id: "focus-pane-down",
+    name: "Focus pane down",
+    description: "Move focus to the pane below.",
+    defaultHotkey: "Mod+Alt+ArrowDown",
+    scope: "global",
+  },
+  {
+    id: "close-pane",
+    name: "Close pane",
+    description: "Close the focused pane with its tabs.",
+    defaultHotkey: "Mod+Alt+Shift+W",
+    scope: "global",
   },
   {
     id: "toggle-record-view",

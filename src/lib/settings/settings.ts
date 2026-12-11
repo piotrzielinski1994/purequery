@@ -6,6 +6,7 @@ import {
   type ShortcutOverrides,
 } from "@/lib/shortcuts/registry";
 import { safeNormalize } from "@/lib/shortcuts/resolve";
+import { mergePanes, type PanesState } from "@/lib/workspace/panes";
 
 export type PanelLayout = Record<string, number>;
 
@@ -85,6 +86,9 @@ export type Settings = {
   expandedIds: string[];
   openTabIds: string[];
   activeTabId: string | null;
+  // Content pane layout (splits + per-pane tabs). Absent in older files: one pane is built from
+  // openTabIds/activeTabId, which keep mirroring the focused pane.
+  panes?: PanesState;
   // Whether the native window was fullscreen at last exit - restored on next launch.
   windowFullscreen: boolean;
   // Default page size a freshly opened table's grid seeds from (positive integer).
@@ -319,6 +323,10 @@ export function mergeSettings(defaults: Settings, partial: unknown): Settings {
     expandedIds: isStringArray(partial.expandedIds),
     openTabIds,
     activeTabId,
+    ...(() => {
+      const panes = mergePanes(partial.panes);
+      return panes ? { panes } : {};
+    })(),
     windowFullscreen:
       typeof partial.windowFullscreen === "boolean"
         ? partial.windowFullscreen

@@ -25,7 +25,14 @@ export type PaletteCommandId =
   | "toggle-structure-view"
   | "open-find"
   | "panel-expand"
-  | "panel-shrink";
+  | "panel-shrink"
+  | "split-pane-right"
+  | "split-pane-down"
+  | "focus-pane-left"
+  | "focus-pane-right"
+  | "focus-pane-up"
+  | "focus-pane-down"
+  | "close-pane";
 
 export type PaletteState = {
   openTabCount: number;
@@ -34,17 +41,19 @@ export type PaletteState = {
   hasTreeSelection: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  paneCount: number;
 };
 
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 
 // Palette command groups, in the order they render under their headings. Keeps the palette scannable
 // (Create / Tabs / View) instead of one flat mishmash.
-export type PaletteGroup = "Create" | "Tabs" | "View";
+export type PaletteGroup = "Create" | "Tabs" | "Panes" | "View";
 
 export const PALETTE_GROUP_ORDER: readonly PaletteGroup[] = [
   "Create",
   "Tabs",
+  "Panes",
   "View",
 ];
 
@@ -60,6 +69,7 @@ export type PaletteCommandDef = {
 
 const hasTabs = (state: PaletteState) => state.openTabCount >= 1;
 const hasMultipleTabs = (state: PaletteState) => state.openTabCount >= 2;
+const hasMultiplePanes = (state: PaletteState) => state.paneCount >= 2;
 
 export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
   {
@@ -144,6 +154,55 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     name: "Close all tabs",
     group: "Tabs",
     when: hasTabs,
+  },
+  {
+    id: "split-pane-right",
+    name: "Split pane right",
+    group: "Panes",
+    actionId: "split-pane-right",
+    when: () => true,
+  },
+  {
+    id: "split-pane-down",
+    name: "Split pane down",
+    group: "Panes",
+    actionId: "split-pane-down",
+    when: () => true,
+  },
+  {
+    id: "focus-pane-left",
+    name: "Focus pane left",
+    group: "Panes",
+    actionId: "focus-pane-left",
+    when: hasMultiplePanes,
+  },
+  {
+    id: "focus-pane-right",
+    name: "Focus pane right",
+    group: "Panes",
+    actionId: "focus-pane-right",
+    when: hasMultiplePanes,
+  },
+  {
+    id: "focus-pane-up",
+    name: "Focus pane up",
+    group: "Panes",
+    actionId: "focus-pane-up",
+    when: hasMultiplePanes,
+  },
+  {
+    id: "focus-pane-down",
+    name: "Focus pane down",
+    group: "Panes",
+    actionId: "focus-pane-down",
+    when: hasMultiplePanes,
+  },
+  {
+    id: "close-pane",
+    name: "Close pane",
+    group: "Panes",
+    actionId: "close-pane",
+    when: hasMultiplePanes,
   },
   {
     id: "toggle-sidebar",

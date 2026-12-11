@@ -166,6 +166,22 @@ async function focusRowAndType(user: User, name: string, keys: string) {
   await user.keyboard(keys);
 }
 
+const paneKey = (key: string) => ({ key, ctrlKey: true, altKey: true });
+const SPLIT_RIGHT = { ...paneKey("\\"), code: "Backslash" };
+const SPLIT_DOWN = { ...paneKey("|"), code: "Backslash", shiftKey: true };
+const panes = () => screen.getAllByRole("region", { name: "Pane" });
+
+// A table scene split in two, waiting until the deferred DOM focus has landed in the new pane, so
+// a later focus move is not undone by it.
+async function splitScene(split: KeyboardEventInit & { key: string }) {
+  await tableScene();
+  press(split);
+  await waitFor(() => expect(panes()).toHaveLength(2));
+  await waitFor(() =>
+    expect(panes()[1].contains(document.activeElement)).toBe(true),
+  );
+}
+
 type Case = {
   id: ShortcutActionId;
   arrange: (user: User) => Promise<void>;
@@ -357,6 +373,57 @@ const CASES: Case[] = [
     line: /^tab: close others keep_id=tbl-users\b/,
     effect: () =>
       expect(screen.queryByRole("tab", { name: "app_db" })).toBeNull(),
+  },
+  {
+    id: "split-pane-right",
+    arrange: tableScene,
+    fire: () => press(SPLIT_RIGHT),
+    line: /^layout: split pane orientation=horizontal\b/,
+    effect: () => expect(panes()).toHaveLength(2),
+  },
+  {
+    id: "split-pane-down",
+    arrange: tableScene,
+    fire: () => press(SPLIT_DOWN),
+    line: /^layout: split pane orientation=vertical\b/,
+    effect: () => expect(panes()).toHaveLength(2),
+  },
+  {
+    id: "focus-pane-left",
+    arrange: () => splitScene(SPLIT_RIGHT),
+    fire: () => press(paneKey("ArrowLeft")),
+    line: /^layout: focus pane direction=left\b/,
+  },
+  {
+    id: "focus-pane-right",
+    arrange: async () => {
+      await splitScene(SPLIT_RIGHT);
+      press(paneKey("ArrowLeft"));
+    },
+    fire: () => press(paneKey("ArrowRight")),
+    line: /^layout: focus pane direction=right\b/,
+  },
+  {
+    id: "focus-pane-up",
+    arrange: () => splitScene(SPLIT_DOWN),
+    fire: () => press(paneKey("ArrowUp")),
+    line: /^layout: focus pane direction=up\b/,
+  },
+  {
+    id: "focus-pane-down",
+    arrange: async () => {
+      await splitScene(SPLIT_DOWN);
+      press(paneKey("ArrowUp"));
+    },
+    fire: () => press(paneKey("ArrowDown")),
+    line: /^layout: focus pane direction=down\b/,
+  },
+  {
+    id: "close-pane",
+    arrange: () => splitScene(SPLIT_RIGHT),
+    fire: () => press({ ...paneKey("W"), code: "KeyW", shiftKey: true }),
+    line: /^layout: close pane\b/,
+    effect: () => expect(panes()).toHaveLength(1),
   },
   {
     id: "toggle-record-view",
