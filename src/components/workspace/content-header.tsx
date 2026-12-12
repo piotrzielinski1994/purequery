@@ -13,7 +13,7 @@ import {
   useIsPaneDimmed,
 } from "@pziel/pureui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Settings, Table, X } from "lucide-react";
+import { Folder, Plus, Settings, Table, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EngineIcon } from "@/components/workspace/engine-icon";
@@ -227,6 +227,8 @@ export function ContentHeader() {
                     engine={node.engine}
                     className="size-3.5 shrink-0"
                   />
+                ) : node.kind === "folder" ? (
+                  <Folder aria-hidden="true" className="size-3.5 shrink-0" />
                 ) : (
                   <Table aria-hidden="true" className="size-3.5 shrink-0" />
                 )}

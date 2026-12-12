@@ -183,6 +183,7 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }) {
     createFolder,
     renamingNodeId,
     beginRename,
+    openNode,
   } = useWorkspace();
   const { activeId } = useTreeDnd();
   const { rovingId, contextMenuBindings, registerRow, handleKeyDown } =
@@ -262,6 +263,10 @@ function FolderRow({ node, depth }: { node: FolderNode; depth: number }) {
           </ContextMenuItem>
           <ContextMenuItem onSelect={() => createFolder(node.id)}>
             New folder
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => openNode(node.id)}>
+            Edit .env
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => beginRename(node.id)}>

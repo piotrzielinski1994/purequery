@@ -2,6 +2,7 @@ import { Pane, PaneLayoutView, paneCount } from "@pziel/pureui";
 import { type CSSProperties, memo, useEffect, useRef } from "react";
 import { ContentHeader } from "@/components/workspace/content-header";
 import { DatabaseCard } from "@/components/workspace/database-card";
+import { FolderCard } from "@/components/workspace/folder-card";
 import { SettingsView } from "@/components/workspace/settings-view";
 import { TableCard } from "@/components/workspace/table-card";
 import {
@@ -37,6 +38,10 @@ function ActiveCard() {
         </div>
       </div>
     );
+  }
+
+  if (activeNode.kind === "folder") {
+    return <FolderCard />;
   }
 
   if (activeNode.kind === "table") {
