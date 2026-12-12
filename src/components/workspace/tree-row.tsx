@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { useRequestDelete } from "@/components/workspace/delete-request-context";
 import { EngineIcon } from "@/components/workspace/engine-icon";
+import { resolveForCommand } from "@/components/workspace/resolve-for-command";
 import { useTreeDnd } from "@/components/workspace/tree-dnd";
 import {
   openContextMenuOnKey,
@@ -358,6 +359,7 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
     connectionStatus,
     setConnectionStatus,
     connections,
+    envFor,
   } = useWorkspace();
   const { connect, disconnect, abortConnect } = useConnectionActions();
   const { rovingId, contextMenuBindings, registerRow, handleKeyDown } =
@@ -418,7 +420,15 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
   // we ask for a fast row estimate and hard-block a database over MAX_BACKUP_ROWS (no dialog, no
   // dump). SQLite estimates 0 (its file-copy backup streams to disk, never gated).
   const runBackup = async () => {
-    const config = connectionOf(node);
+    const config = resolveForCommand(
+      connectionOf(node),
+      envFor(node.id),
+      "backup:",
+      node.id,
+    );
+    if (config === null) {
+      return;
+    }
     log.info(`backup: start database_id=${node.id} engine=${node.engine}`);
     let estimate: number;
     try {

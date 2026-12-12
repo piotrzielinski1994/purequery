@@ -27,6 +27,7 @@ export function __resetInFlightConnects() {
   inFlightConnects.clear();
 }
 
+import { resolveForCommand } from "@/components/workspace/resolve-for-command";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import type { ConnectionConfig } from "@/lib/workspace/model";
 
@@ -41,17 +42,23 @@ export function useConnectionActions() {
     updateDatabaseConfig,
     connectionStatus,
     clearTxStatements,
+    envFor,
   } = useWorkspace();
 
   const connect = async (id: string, config: ConnectionConfig) => {
     if (connectionStatus.get(id) === "connecting" || inFlightConnects.has(id)) {
       return;
     }
+    const resolved = resolveForCommand(config, envFor(id), "tree: connect", id);
+    if (resolved === null) {
+      setConnectionStatus(id, "error");
+      return;
+    }
     inFlightConnects.add(id);
     log.info(`tree: connect database_id=${id}`);
     setConnectionStatus(id, "connecting");
     try {
-      const result = await toResult(connectDatabase(id, config));
+      const result = await toResult(connectDatabase(id, resolved));
       if (!result.ok) {
         // A user-cancelled connect is not a failure: drop back to idle, no error toast.
         if (result.error === CANCEL_SENTINEL) {

@@ -603,7 +603,12 @@ function ConnectionForm({ node }: { node: DatabaseNode }) {
                   id="conn-port"
                   value={String(form.port)}
                   onChange={(event) =>
-                    update("port", Number(event.target.value) || 0)
+                    update(
+                      "port",
+                      /^\d+$/.test(event.target.value)
+                        ? Number(event.target.value)
+                        : event.target.value,
+                    )
                   }
                 />
               </Field>
