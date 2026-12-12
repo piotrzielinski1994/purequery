@@ -305,7 +305,11 @@ const CASES: Case[] = [
     id: "open-settings",
     arrange: tableScene,
     fire: () => press({ key: ",", ctrlKey: true }),
-    line: /^nav: open settings\b/,
+    line: /^tab: open settings\b/,
+    effect: () =>
+      expect(
+        screen.getByRole("heading", { name: "Settings" }),
+      ).toBeInTheDocument(),
   },
   {
     id: "toggle-theme",

@@ -1,5 +1,4 @@
 import { ShortcutsSection, UpdatesSection, useUpdater } from "@pziel/pureui";
-import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RowLimitSection } from "@/components/settings/row-limit-section";
@@ -8,7 +7,6 @@ import { useSettings } from "@/lib/settings/settings-context";
 import { SHORTCUT_ACTIONS, type ShortcutScope } from "@/lib/shortcuts/registry";
 import { findConflict, resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { createSonnerUpdateToastSink } from "@/lib/updater/update-toast-sink";
-import { rootRoute } from "@/routes/__root";
 
 const SCOPE_LABELS: Record<ShortcutScope, string> = {
   global: "Global",
@@ -63,18 +61,13 @@ function ShortcutSettings() {
   );
 }
 
-function SettingsPage() {
+export function SettingsView() {
   const { controller, getVersion } = useUpdater();
   const [sink] = useState(createSonnerUpdateToastSink);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div className="flex items-baseline gap-3">
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <Link to="/" className="text-sm text-muted-foreground underline">
-          Back to workspace
-        </Link>
-      </div>
+    <div className="flex h-full flex-col gap-6 overflow-auto p-6">
+      <h1 className="text-2xl font-semibold">Settings</h1>
       <ThemeSection />
       <RowLimitSection />
       <ShortcutSettings />
@@ -87,9 +80,3 @@ function SettingsPage() {
     </div>
   );
 }
-
-export const settingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings",
-  component: SettingsPage,
-});

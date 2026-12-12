@@ -271,3 +271,6 @@ export function folderIds(nodes: readonly TreeNode[]): string[] {
     node.kind === "folder" ? [node.id, ...folderIds(node.children)] : [],
   );
 }
+
+// A synthetic tab id: the app Settings view lives in the pane tab lists like a node tab.
+export const SETTINGS_TAB_ID = "__settings__";

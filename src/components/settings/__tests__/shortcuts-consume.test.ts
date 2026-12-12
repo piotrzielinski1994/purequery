@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 const testDir = dirname(fileURLToPath(import.meta.url));
 const settingsDir = resolve(testDir, "..");
 const shortcutsLibDir = resolve(testDir, "../../../lib/shortcuts");
-const settingsRoutePath = resolve(testDir, "../../../routes/settings.tsx");
+const settingsRoutePath = resolve(testDir, "../../workspace/settings-view.tsx");
 
 describe("purequery consumes the pureui shortcuts UI (TC-015)", () => {
   it("should have deleted the local shortcut-row.tsx and shortcuts-section.tsx", () => {

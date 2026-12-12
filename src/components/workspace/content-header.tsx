@@ -13,7 +13,7 @@ import {
   useIsPaneDimmed,
 } from "@pziel/pureui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Table, X } from "lucide-react";
+import { Plus, Settings, Table, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EngineIcon } from "@/components/workspace/engine-icon";
@@ -30,6 +30,7 @@ import {
   rollbackTransaction,
   transactionState,
 } from "@/lib/tauri";
+import { SETTINGS_TAB_ID } from "@/lib/workspace/model";
 
 // The F12 Commit/Rollback toolbar for the active manual-commit database. Polls `transactionState`
 // (keyed by db id) and renders the controls + an "uncommitted changes" cue only while a transaction
@@ -187,9 +188,10 @@ export function ContentHeader() {
     >
       {openTabIds.map((id) => {
         const node = nodesById.get(id);
-        if (!node) {
+        if (!node && id !== SETTINGS_TAB_ID) {
           return null;
         }
+        const name = node?.name ?? "Settings";
         return (
           <ContextMenu
             key={id}
@@ -210,7 +212,7 @@ export function ContentHeader() {
                 trailing={
                   <button
                     type="button"
-                    aria-label={`Close ${node.name}`}
+                    aria-label={`Close ${name}`}
                     onClick={() => closeTab(id)}
                     className="p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
@@ -218,7 +220,9 @@ export function ContentHeader() {
                   </button>
                 }
               >
-                {node.kind === "database" ? (
+                {!node ? (
+                  <Settings aria-hidden="true" className="size-3.5 shrink-0" />
+                ) : node.kind === "database" ? (
                   <EngineIcon
                     engine={node.engine}
                     className="size-3.5 shrink-0"
@@ -226,7 +230,7 @@ export function ContentHeader() {
                 ) : (
                   <Table aria-hidden="true" className="size-3.5 shrink-0" />
                 )}
-                {node.name}
+                {name}
               </Tab>
             </ContextMenuTrigger>
             <ContextMenuContent
