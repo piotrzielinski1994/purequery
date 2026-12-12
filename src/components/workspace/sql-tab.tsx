@@ -30,6 +30,7 @@ import {
   executeSql,
   type QueryOutcome,
 } from "@/lib/tauri";
+import type { EnvMap } from "@/lib/workspace/dotenv";
 import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type {
   DbEngine,
@@ -43,7 +44,7 @@ import {
   type RowSelectionState,
   type RowSelectMode,
 } from "@/lib/workspace/row-select";
-import { substituteVariables } from "@/lib/workspace/variables";
+import { describeMissing, substituteTokens } from "@/lib/workspace/variables";
 
 const noop = () => {};
 const alwaysFalse = () => false;
@@ -370,7 +371,7 @@ function SqlResult({
 }
 
 export function SqlTab() {
-  const { activeNode, connections, databaseSchemas } = useWorkspace();
+  const { activeNode, connections, databaseSchemas, envFor } = useWorkspace();
 
   if (activeNode?.kind !== "database") {
     return null;
@@ -391,6 +392,7 @@ export function SqlTab() {
       schema={databaseSchemas.get(activeNode.id) ?? EMPTY_SCHEMA}
       savedScripts={activeNode.savedScripts}
       variables={activeNode.variables}
+      env={envFor(activeNode.id)}
       collections={collections}
       key={activeNode.id}
     />
@@ -414,6 +416,7 @@ function SqlPane({
   schema,
   savedScripts,
   variables,
+  env,
   collections,
 }: {
   node: {
@@ -429,6 +432,7 @@ function SqlPane({
   schema: TableSchema[];
   savedScripts: SavedScript[];
   variables: Variable[];
+  env: EnvMap;
   collections?: string[];
 }) {
   const {
@@ -546,20 +550,21 @@ function SqlPane({
     // gate, so the read-only write-block, the manual-commit begin/record, and the sent statement all
     // see the substituted text. An undefined variable blocks the Run (nothing sent) with a sticky
     // warning toast naming the missing names + a History error line - same UX as the read-only block.
-    const substitution = substituteVariables(raw, variables);
+    const substitution = substituteTokens(raw, variables, env);
     if (!substitution.ok) {
       log.warn(
-        `sql: run blocked missing_vars=${substitution.missing.length} database_id=${node.id}`,
+        `sql: run blocked missing_vars=${substitution.missingVars.length} missing_env=${substitution.missingEnv.length} database_id=${node.id}`,
       );
-      toast.warning(
-        `Undefined variable(s): ${substitution.missing.join(", ")}`,
-        { duration: Infinity },
+      const missingText = describeMissing(
+        substitution.missingVars,
+        substitution.missingEnv,
       );
+      toast.warning(missingText, { duration: Infinity });
       addHistoryEntry({
         id: `undefined-var-${raw}-${Date.now()}`,
         sql: raw,
         status: "error",
-        message: `undefined variable(s): ${substitution.missing.join(", ")}`,
+        message: missingText,
         at: new Date().toLocaleTimeString(),
       });
       return;
@@ -769,6 +774,7 @@ function SqlPane({
               defaultSchema={node.defaultSchema ?? undefined}
               collections={collections}
               variables={variables}
+              env={env}
               onEditVariable={() => setDatabaseTab("variables")}
               onSubmit={submit}
               onSave={save}

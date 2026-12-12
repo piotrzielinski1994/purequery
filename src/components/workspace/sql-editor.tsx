@@ -51,6 +51,8 @@ import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeOptional } from "@/lib/theme/theme-context";
 import { DEFAULT_THEME_COLORS } from "@/lib/theme/theme-defaults";
+import type { EnvMap } from "@/lib/workspace/dotenv";
+import { ENV_TOKEN } from "@/lib/workspace/env-tokens";
 import type { DbEngine, TableSchema, Variable } from "@/lib/workspace/model";
 
 const dialects = {
@@ -159,6 +161,80 @@ export function variableTooltipDom(
     onEdit(name);
   });
   wrap.append(valueEl, copy, edit);
+  return wrap;
+}
+
+function makeEnvHighlighter(env: EnvMap) {
+  const matcher = new MatchDecorator({
+    regexp: new RegExp(ENV_TOKEN.source, "g"),
+    decoration: (match) =>
+      Decoration.mark({
+        class: env.has(match[1])
+          ? "cm-purequery-variable"
+          : "cm-purequery-variable-undefined",
+      }),
+  });
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = matcher.createDeco(view);
+      }
+      update(update: ViewUpdate) {
+        this.decorations = matcher.updateDeco(update, this.decorations);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+}
+
+function makeEnvHover(env: EnvMap) {
+  return hoverTooltip((view, pos) => {
+    const { text, from } = view.state.doc.lineAt(pos);
+    const offset = pos - from;
+    const match = [...text.matchAll(ENV_TOKEN)].find((candidate) => {
+      const start = candidate.index ?? 0;
+      return offset >= start && offset <= start + candidate[0].length;
+    });
+    if (!match) {
+      return null;
+    }
+    const start = match.index ?? 0;
+    return {
+      pos: from + start,
+      end: from + start + match[0].length,
+      above: true,
+      create: () => ({ dom: envTooltipDom(match[1], env) }),
+    };
+  });
+}
+
+export function envTooltipDom(key: string, env: EnvMap): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "cm-purequery-var-tooltip";
+  const entry = env.get(key);
+  if (!entry) {
+    const note = document.createElement("span");
+    note.className = "cm-purequery-var-tooltip-note";
+    note.textContent = `undefined .env key "${key}"`;
+    wrap.appendChild(note);
+    return wrap;
+  }
+  const keyEl = document.createElement("span");
+  keyEl.className = "cm-purequery-var-tooltip-note";
+  keyEl.textContent = key;
+  const valueEl = document.createElement("span");
+  valueEl.className = "cm-purequery-var-tooltip-value";
+  valueEl.textContent = entry.value;
+  const sourceEl = document.createElement("span");
+  sourceEl.className = "cm-purequery-var-tooltip-note";
+  sourceEl.textContent = `from ${entry.source}`;
+  const copy = actionButton("Copy value", Copy, (event) => {
+    event.preventDefault();
+    navigator.clipboard?.writeText(entry.value);
+    toast.success("Copied to clipboard");
+  });
+  wrap.append(keyEl, valueEl, sourceEl, copy);
   return wrap;
 }
 
@@ -424,6 +500,31 @@ function variableCompletionSource(variables: Variable[]): CompletionSource {
   };
 }
 
+function envCompletionSource(env: EnvMap): CompletionSource {
+  return (context) => {
+    if (env.size === 0) {
+      return null;
+    }
+    const open = context.matchBefore(/\{\{\s*[A-Za-z0-9_.]*$/);
+    if (!open) {
+      return null;
+    }
+    const leading = /^\{\{\s*/.exec(open.text)?.[0].length ?? 2;
+    const hasClose =
+      context.state.sliceDoc(context.pos, context.pos + 2) === "}}";
+    return {
+      from: open.from + leading,
+      options: [...env.entries()].map(([key, entry]) => ({
+        label: `process.env.${key}`,
+        type: "variable",
+        detail: entry.source,
+        apply: hasClose ? `process.env.${key}` : `process.env.${key}}}`,
+      })),
+      validFor: /^[A-Za-z0-9_.]*$/,
+    };
+  };
+}
+
 // Builds SQL language support whose ONLY completions are schema tables/columns + curated keywords -
 // nothing from the dialect's full keyword dump. When `defaultTable` is set (the filter row, which
 // is a WHERE on ONE table), completion is scoped to that table's columns + keywords - no other
@@ -438,6 +539,7 @@ function buildSqlLanguage(
   collections: string[],
   defaultTable: string | undefined,
   variables: Variable[],
+  env: EnvMap,
 ) {
   // MongoDB has no SQL: the filter row + Query tab edit JSON (a find document / aggregation
   // pipeline). Use the JSON language for highlighting + a command-skeleton completion source
@@ -454,6 +556,7 @@ function buildSqlLanguage(
       json.language.data.of({
         autocomplete: variableCompletionSource(variables),
       }),
+      json.language.data.of({ autocomplete: envCompletionSource(env) }),
     ]);
   }
   const dialect = dialects[engine];
@@ -478,6 +581,7 @@ function buildSqlLanguage(
     dialect.language.data.of({
       autocomplete: variableCompletionSource(variables),
     }),
+    dialect.language.data.of({ autocomplete: envCompletionSource(env) }),
   ]);
 }
 
@@ -564,6 +668,7 @@ type SqlEditorProps = {
   variables?: Variable[];
   // Called by the hover popup's Edit action - jump to the Variables tab. Optional (no Edit if absent).
   onEditVariable?: (name: string) => void;
+  env?: EnvMap;
 };
 
 const SINGLE_LINE_SETUP: BasicSetupOptions = {
@@ -589,6 +694,7 @@ export function SqlEditor({
   collections,
   variables,
   onEditVariable,
+  env,
 }: SqlEditorProps) {
   // Theme-driven editor colors. Outside a ThemeProvider (isolated subtree / tests) fall back to the
   // built-in defaults. Stabilize the extensions on the color VALUES + mode (not object identity) so
@@ -628,6 +734,9 @@ export function SqlEditor({
   const variablesKey = (variables ?? [])
     .map((variable) => `${variable.name}=${variable.value}`)
     .join(" ");
+  const envKey = [...(env ?? EMPTY_ENV).entries()]
+    .map(([key, entry]) => `${key}=${entry.value}@${entry.source}`)
+    .join("\n");
   const extensions = useMemo<Extension[]>(() => {
     const { namespace, defaultSchema } = buildNamespace(
       schema,
@@ -654,6 +763,7 @@ export function SqlEditor({
         defaultTable,
         // The filter row (single-line) never has variables; the full editor offers them after `{{`.
         singleLine ? [] : (variables ?? []),
+        singleLine ? EMPTY_ENV : (env ?? EMPTY_ENV),
       ),
       syntaxHighlighting(makeSqlHighlight(editorColors)),
       syntaxHighlighting(classHighlighter),
@@ -677,6 +787,8 @@ export function SqlEditor({
             return [
               makeVariableHighlighter(definedNames),
               makeVariableHover(values, (name) => onEditVariable?.(name)),
+              makeEnvHighlighter(env ?? EMPTY_ENV),
+              makeEnvHover(env ?? EMPTY_ENV),
               // Icon-off + green label + right-aligned value detail for the `{{name}}` completion
               // rows (requi-style). Full editor only - the filter row has no variable completions.
               variableCompletionConfig,
@@ -731,6 +843,7 @@ export function SqlEditor({
     pinnedSchema,
     collectionsKey,
     variablesKey,
+    envKey,
     onEditVariable,
     colorsKey,
     runKey,
@@ -750,6 +863,8 @@ export function SqlEditor({
     />
   );
 }
+
+const EMPTY_ENV: EnvMap = new Map();
 
 const fullHeight = EditorView.theme({ "&.cm-editor": { height: "100%" } });
 
