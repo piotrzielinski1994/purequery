@@ -1,6 +1,7 @@
 import { ShortcutsSection, UpdatesSection, useUpdater } from "@pziel/pureui";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EnvSection } from "@/components/settings/env-section";
 import { RowLimitSection } from "@/components/settings/row-limit-section";
 import { ThemeSection } from "@/components/settings/theme-section";
 import { useSettings } from "@/lib/settings/settings-context";
@@ -70,6 +71,7 @@ export function SettingsView() {
       <h1 className="text-2xl font-semibold">Settings</h1>
       <ThemeSection />
       <RowLimitSection />
+      <EnvSection />
       <ShortcutSettings />
       <UpdatesSection
         controller={controller}

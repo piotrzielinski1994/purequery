@@ -1,0 +1,155 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  dbJson,
+  renderWorkspace,
+  workspaceFiles,
+} from "@/components/workspace/__tests__/dotenv-harness";
+import { __resetInFlightConnects } from "@/components/workspace/use-connection";
+import { clearLogLines, linesMatching } from "@/test/log-capture";
+
+vi.mock("@/lib/tauri", async () =>
+  (await import("@/test/tauri-mock")).createTauriMock(),
+);
+
+vi.mock("sonner", () => ({
+  Toaster: () => null,
+  toast: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    dismiss: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/logging/log", async () =>
+  (await import("@/test/log-capture")).createLogModuleMock(),
+);
+
+const DB = dbJson({ id: "db-orders", name: "orders" });
+
+async function openSettings() {
+  await screen.findByRole("tree", { name: /navigator/i });
+  fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+  await screen.findByRole("heading", { name: /^theme$/i });
+}
+
+async function envSection(): Promise<HTMLElement> {
+  const heading = await screen.findByRole("heading", {
+    name: "Workspace .env",
+  });
+  return (heading.closest("section") ?? heading.parentElement) as HTMLElement;
+}
+
+function inputs(section: HTMLElement): HTMLInputElement[] {
+  return within(section)
+    .getAllByRole("textbox")
+    .filter((el): el is HTMLInputElement => el.tagName === "INPUT");
+}
+
+const saveButton = (section: HTMLElement) =>
+  within(section).getByRole("button", { name: /^save$/i });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clearLogLines();
+  __resetInFlightConnects();
+});
+
+describe("Settings Workspace .env grid (AC-010)", () => {
+  // AC-010, TC-020 - behavior (persisted data + UI state)
+  it("should seed the grid from the root .env, enable Save on a change and write KEY=value lines without comments on Save", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({
+      files: { ".env": "# c\nK=1", "orders.db.json": DB },
+    });
+
+    await openSettings();
+    const section = await envSection();
+
+    expect(inputs(section).map((input) => input.value)).toEqual([
+      "K",
+      "1",
+      "",
+      "",
+    ]);
+    expect(saveButton(section)).toBeDisabled();
+
+    const value = within(section).getByDisplayValue("1");
+    await user.clear(value);
+    await user.type(value, "2");
+    expect(saveButton(section)).toBeEnabled();
+    await user.click(saveButton(section));
+
+    await waitFor(() =>
+      expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"),
+    );
+    await waitFor(() => expect(saveButton(section)).toBeDisabled());
+    expect(
+      linesMatching(/^workspace: dotenv save scope=root keys=1$/, "info"),
+    ).toHaveLength(1);
+  });
+
+  // AC-010, TC-021 (negative) - behavior
+  it("should keep the rows, keep Save enabled, toast and log an error if writing the root .env fails", async () => {
+    const user = userEvent.setup();
+    renderWorkspace({
+      files: { ".env": "K=1", "orders.db.json": DB },
+      wrapFs: (fs) =>
+        ({
+          ...fs,
+          writeEnv: () =>
+            Promise.resolve({ ok: false as const, error: "EACCES" }),
+        }) as typeof fs,
+    });
+
+    await openSettings();
+    const section = await envSection();
+    const value = within(section).getByDisplayValue("1");
+    await user.clear(value);
+    await user.type(value, "2");
+    await user.click(saveButton(section));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Failed to save .env"),
+    );
+    expect(within(section).getByDisplayValue("2")).toBeInTheDocument();
+    expect(saveButton(section)).toBeEnabled();
+    expect(
+      linesMatching(/^workspace: dotenv save failed scope=root/, "error"),
+    ).toHaveLength(1);
+  });
+
+  // AC-010, TC-022 (edge) - behavior (persisted data)
+  it("should hide the section without a workspace and, with a workspace lacking .env, show only the blank row and create the .env on Save", async () => {
+    const user = userEvent.setup();
+    const empty = renderWorkspace({ noWorkspace: true });
+    await openSettings();
+    expect(
+      screen.queryByRole("heading", { name: "Workspace .env" }),
+    ).not.toBeInTheDocument();
+    empty.unmount();
+
+    const { workspaces } = renderWorkspace({ files: { "orders.db.json": DB } });
+
+    await openSettings();
+    const section = await envSection();
+
+    expect(inputs(section).map((input) => input.value)).toEqual(["", ""]);
+    expect(saveButton(section)).toBeDisabled();
+
+    await user.type(inputs(section)[0], "K");
+    const [materializedValue] = inputs(section).filter(
+      (input) => input.value === "",
+    );
+    await user.type(materializedValue, "v");
+    await user.click(saveButton(section));
+
+    await waitFor(() =>
+      expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"),
+    );
+  });
+});

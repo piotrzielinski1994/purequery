@@ -43,6 +43,17 @@ if (hasDom) {
     }) as unknown as MediaQueryList;
 }
 
+if (hasDom) {
+  const measure = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function getBoundingClientRect(
+    this: Element,
+  ) {
+    return this.hasAttribute("data-separator")
+      ? new DOMRect(-10_000, -10_000, 0, 0)
+      : measure.call(this);
+  };
+}
+
 afterEach(() => {
   cleanup();
 });
