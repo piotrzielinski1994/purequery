@@ -16,7 +16,8 @@ test.describe("query core flows (AC-105 / F4)", () => {
     await page.goto("/");
     await expect(page.getByText("Chinook")).toBeVisible();
 
-    await page.goto("/settings");
+    await page.keyboard.press("Control+Comma");
+    await expect(page.getByRole("tab", { name: /settings/i })).toBeVisible();
 
     await expect(page.getByRole("heading", { name: /^theme$/i })).toBeVisible();
 

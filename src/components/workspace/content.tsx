@@ -2,15 +2,21 @@ import { Pane, PaneLayoutView, paneCount } from "@pziel/pureui";
 import { type CSSProperties, memo, useEffect, useRef } from "react";
 import { ContentHeader } from "@/components/workspace/content-header";
 import { DatabaseCard } from "@/components/workspace/database-card";
+import { SettingsView } from "@/components/workspace/settings-view";
 import { TableCard } from "@/components/workspace/table-card";
 import {
   PaneScope,
   useChrome,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { SETTINGS_TAB_ID } from "@/lib/workspace/model";
 
 function ActiveCard() {
-  const { activeNode, onOpenWorkspace } = useWorkspace();
+  const { activeNode, activeTabId, onOpenWorkspace } = useWorkspace();
+
+  if (activeTabId === SETTINGS_TAB_ID) {
+    return <SettingsView />;
+  }
 
   if (!activeNode) {
     return (

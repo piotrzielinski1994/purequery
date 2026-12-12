@@ -47,7 +47,7 @@ import type {
   Variable,
   ViewObject,
 } from "@/lib/workspace/model";
-import { folderIds } from "@/lib/workspace/model";
+import { folderIds, SETTINGS_TAB_ID } from "@/lib/workspace/model";
 import {
   type MoveTarget,
   moveNode as moveTreeNode,
@@ -186,6 +186,7 @@ type WorkspaceContextValue = {
   collapseSelected: () => void;
   expandSelected: () => void;
   openNode: (id: string) => void;
+  openSettings: () => void;
   setActiveTab: (id: string) => void;
   closeTab: (id: string) => void;
   closeOtherTabs: (keepId: string) => void;
@@ -1345,6 +1346,12 @@ export function WorkspaceProvider({
         setExpandedIds((current) => new Set([...current, ...selectedIds]));
       },
       openNode,
+      openSettings: () => {
+        log.info("tab: open settings");
+        setPanes((current) =>
+          openTab(current, current.focusedPaneId, SETTINGS_TAB_ID),
+        );
+      },
       setActiveTab: (id) =>
         setPanes((current) => openTab(current, current.focusedPaneId, id)),
       closeTab,

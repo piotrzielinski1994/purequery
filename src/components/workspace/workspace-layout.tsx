@@ -11,7 +11,6 @@ import {
   runPaneAction,
   stepLayout,
 } from "@pziel/pureui";
-import { useRouter } from "@tanstack/react-router";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
 import { CommandPalette } from "@/components/workspace/command-palette";
@@ -57,6 +56,7 @@ export function WorkspaceLayout({
     collapseSelected,
     expandSelected,
     openNode,
+    openSettings,
     selectInTree,
     activeNode,
     activeTabId,
@@ -167,12 +167,6 @@ export function WorkspaceLayout({
   };
   const toggleTheme = useThemeToggle();
   const windowController = useWindowController();
-  // warn:false - component tests render the layout without a RouterProvider.
-  const router = useRouter({ warn: false });
-  const openSettings = useCallback(() => {
-    log.info("nav: open settings");
-    void router?.navigate({ to: "/settings" });
-  }, [router]);
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
   const isSplitView =

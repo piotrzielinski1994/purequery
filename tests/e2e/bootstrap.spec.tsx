@@ -9,10 +9,9 @@ import { describe, expect, it } from "vitest";
 import { AppProviders } from "@/app/providers";
 import { rootRoute } from "@/routes/__root";
 import { indexRoute } from "@/routes/index";
-import { settingsRoute } from "@/routes/settings";
 
 function renderApp(initialPath = "/") {
-  const routeTree = rootRoute.addChildren([indexRoute, settingsRoute]);
+  const routeTree = rootRoute.addChildren([indexRoute]);
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [initialPath] }),
@@ -60,15 +59,6 @@ describe("workspace routing", () => {
     renderApp("/");
     await screen.findByRole("button", { name: /open workspace folder/i });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  // behavior (settings route renders its content)
-  it("should still render the settings route content", async () => {
-    renderApp("/settings");
-    // The settings route now hosts the Theme section (multi-theme feature).
-    expect(
-      await screen.findByRole("heading", { name: /^theme$/i }),
-    ).toBeInTheDocument();
   });
 
   // behavior (no in-UI settings link on the home view)
