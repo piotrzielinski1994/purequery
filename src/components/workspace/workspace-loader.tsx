@@ -15,7 +15,12 @@ import type { TreeNode } from "@/lib/workspace/model";
 type LoadState =
   | { status: "loading" }
   | { status: "empty" }
-  | { status: "loaded"; tree: TreeNode[]; consoleLines: string[] };
+  | {
+      status: "loaded";
+      tree: TreeNode[];
+      consoleLines: string[];
+      rootEnvText: string;
+    };
 
 const WORKSPACE_NAME = "Workspace";
 
@@ -62,6 +67,7 @@ export function WorkspaceLoader({
           status: "loaded",
           tree: [],
           consoleLines: [`[workspace] ${read.error}`],
+          rootEnvText: "",
         });
         return;
       }
@@ -76,6 +82,7 @@ export function WorkspaceLoader({
           consoleLines: [
             `[workspace] ${parsed.error} (read ${Object.keys(read.files).length} files from ${workspacePath})`,
           ],
+          rootEnvText: read.files[".env"] ?? "",
         });
         return;
       }
@@ -88,6 +95,7 @@ export function WorkspaceLoader({
         consoleLines: parsed.skipped.map(
           (path) => `[workspace] skipped malformed file: ${path}`,
         ),
+        rootEnvText: read.files[".env"] ?? "",
       });
     });
     return () => {
@@ -192,6 +200,8 @@ export function WorkspaceLoader({
         });
       }}
       onOpenWorkspace={openWorkspace}
+      rootEnvText={state.rootEnvText}
+      onRootEnvSave={(text) => fs.writeEnv(workspacePath ?? "", text)}
     >
       <WorkspaceLayout />
     </WorkspaceProvider>

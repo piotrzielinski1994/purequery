@@ -146,11 +146,12 @@ export function WorkspaceLayout({
     new Set(connections.keys()),
   );
   // Quick-open navigation, decided by the pure quickOpenTarget: a table/connected-database opens its
-  // tab; a disconnected database connects + expands (its tables then populate); a folder (absent from
-  // nodesById, which indexes only databases + tables) is revealed (selected + expanded).
+  // tab; a disconnected database connects + expands (its tables then populate); a folder is revealed
+  // (selected + expanded).
   const selectQuickOpen = (id: string) => {
     log.info(`nav: quick open node_id=${id}`);
-    const node = nodesById.get(id) ?? null;
+    const indexed = nodesById.get(id) ?? null;
+    const node = indexed?.kind === "folder" ? null : indexed;
     const target = quickOpenTarget(node, connections.has(id));
     if (target.kind === "open") {
       openNode(id);

@@ -25,13 +25,21 @@ import {
   useState,
 } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
-import { log } from "@/lib/logging/log";
+import { toast } from "sonner";
+import { log, logError } from "@/lib/logging/log";
 import { createNoopLogStream, type LogStream } from "@/lib/logging/log-stream";
 import type {
   PanelGroupKey,
   PanelLayout,
   Settings,
 } from "@/lib/settings/settings";
+import {
+  type EnvMap,
+  effectiveEnv,
+  parseDotenv,
+  serializeDotenv,
+} from "@/lib/workspace/dotenv";
+import type { WriteResult } from "@/lib/workspace/fs";
 import { type LogLine, parseLogLine } from "@/lib/workspace/log-line";
 import type {
   ConnectionConfig,
@@ -140,7 +148,7 @@ export type HistoryEntry = {
   at: string;
 };
 
-type OpenNode = DatabaseNode | TableNode;
+type OpenNode = DatabaseNode | TableNode | FolderNode;
 
 type WorkspaceContextValue = {
   tree: TreeNode[];
@@ -217,6 +225,10 @@ type WorkspaceContextValue = {
   setDatabaseDefaultSchema: (id: string, defaultSchema: string | null) => void;
   setDatabaseManualCommit: (id: string, manualCommit: boolean) => void;
   setDatabaseVariables: (id: string, variables: Variable[]) => void;
+  rootEnvText: string | null;
+  saveRootEnv: (text: string) => Promise<boolean>;
+  envFor: (databaseId: string) => EnvMap;
+  setFolderEnv: (folderId: string, rows: Variable[]) => void;
   saveScript: (databaseId: string, name: string, sql: string) => boolean;
   // Overwrite the sql of an EXISTING saved script (matched by name). Used when Cmd/Ctrl+S is pressed
   // while a named script is the active document - it saves in place, no name prompt.
@@ -387,7 +399,7 @@ const LogLinesContext = createContext<LogLinesContextValue | null>(null);
 function indexNodes(nodes: TreeNode[]): Map<string, OpenNode> {
   const flatten = (node: TreeNode): OpenNode[] => {
     if (node.kind === "folder") {
-      return node.children.flatMap(flatten);
+      return [node, ...node.children.flatMap(flatten)];
     }
     if (node.kind === "database") {
       return [node, ...node.tables];
@@ -680,6 +692,26 @@ function setDefaultSchema(
   });
 }
 
+function setFolderDotenv(
+  nodes: TreeNode[],
+  folderId: string,
+  dotenv: string,
+): TreeNode[] {
+  return nodes.map((node) => {
+    if (node.kind !== "folder") {
+      return node;
+    }
+    if (node.id !== folderId) {
+      return {
+        ...node,
+        children: setFolderDotenv(node.children, folderId, dotenv),
+      };
+    }
+    const { dotenv: _previous, ...rest } = node;
+    return dotenv === "" ? rest : { ...rest, dotenv };
+  });
+}
+
 function setVariables(
   nodes: TreeNode[],
   databaseId: string,
@@ -937,6 +969,8 @@ type WorkspaceProviderProps = {
   onTreeChange?: (tree: TreeNode[]) => void;
   // Called when the user wants to open a workspace folder (empty state button or palette command).
   onOpenWorkspace?: () => void;
+  rootEnvText?: string;
+  onRootEnvSave?: (text: string) => Promise<WriteResult>;
 };
 
 export function WorkspaceProvider({
@@ -960,8 +994,13 @@ export function WorkspaceProvider({
   onPersist,
   onTreeChange,
   onOpenWorkspace,
+  rootEnvText: initialRootEnvText,
+  onRootEnvSave,
 }: WorkspaceProviderProps) {
   const [tree, setTree] = useState(initialTree);
+  const [rootEnvText, setRootEnvText] = useState<string | null>(
+    onRootEnvSave ? (initialRootEnvText ?? "") : null,
+  );
   const nodesById = useMemo(() => indexNodes(tree), [tree]);
   const databaseIdByTableId = useMemo(() => indexTableParents(tree), [tree]);
 
@@ -1272,6 +1311,10 @@ export function WorkspaceProvider({
         const node = findNode(tree, id);
         return node ? databaseIdsIn(node) : [id];
       });
+      const removedFolderIds = ids.flatMap((id) => {
+        const node = findNode(tree, id);
+        return node ? folderIds([node]) : [];
+      });
       setTree((current) =>
         ids.reduce((acc, id) => removeNodeFromTree(acc, id), current),
       );
@@ -1285,7 +1328,12 @@ export function WorkspaceProvider({
         });
         return next;
       });
-      setPanes((current) => removedDbIds.reduce(removeTabEverywhere, current));
+      setPanes((current) =>
+        [...removedDbIds, ...removedFolderIds].reduce(
+          removeTabEverywhere,
+          current,
+        ),
+      );
       if (removedDbIds.length > 0) {
         setConnectionsMap((current) => {
           const next = new Map(current);
@@ -1471,6 +1519,38 @@ export function WorkspaceProvider({
           log.info(message);
         }
         setTree((current) => setVariables(current, id, variables));
+      },
+      rootEnvText,
+      saveRootEnv: async (text) => {
+        if (!onRootEnvSave) {
+          return false;
+        }
+        const written = await onRootEnvSave(text);
+        if (!written.ok) {
+          logError("workspace: dotenv save failed scope=root", written.error);
+          toast.error("Failed to save .env");
+          return false;
+        }
+        setRootEnvText(text);
+        log.info(
+          `workspace: dotenv save scope=root keys=${parseDotenv(text).size}`,
+        );
+        return true;
+      },
+      envFor: (databaseId) => effectiveEnv(tree, rootEnvText ?? "", databaseId),
+      setFolderEnv: (folderId, rows) => {
+        const node = nodesById.get(folderId);
+        const dotenv = serializeDotenv(rows);
+        const previous =
+          node?.kind === "folder" ? parseDotenv(node.dotenv ?? "").size : 0;
+        const keys = parseDotenv(dotenv).size;
+        const message = `workspace: dotenv save scope=folder folder_id=${folderId} keys=${keys}`;
+        if (previous === keys) {
+          log.debug(message);
+        } else {
+          log.info(message);
+        }
+        setTree((current) => setFolderDotenv(current, folderId, dotenv));
       },
       saveScript: (databaseId, name, sql) => {
         const trimmed = name.trim();
@@ -1731,6 +1811,8 @@ export function WorkspaceProvider({
     registerPanelGroup,
     getPanelGroup,
     tree,
+    rootEnvText,
+    onRootEnvSave,
     consoleLinesState,
     expandedIds,
     selectedIds,
