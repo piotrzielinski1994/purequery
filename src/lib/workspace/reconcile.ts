@@ -3,6 +3,8 @@ import type { FileMap } from "@/lib/workspace/disk-format";
 const MANAGED_FILE =
   /(?:^|\/)folder\.json$|\.db\.json$|^purequery\.workspace\.json$/;
 
+const DOTENV_FILE = /(?:^|\/)\.env$/;
+
 export type ReconcilePlan = { write: FileMap; remove: string[] };
 
 export function planReconcile(current: FileMap, next: FileMap): ReconcilePlan {
@@ -15,6 +17,10 @@ export function planReconcile(current: FileMap, next: FileMap): ReconcilePlan {
   const isRemovable = (path: string): boolean => {
     if (path in next) {
       return false;
+    }
+    if (DOTENV_FILE.test(path)) {
+      const dir = parentDir(path);
+      return dir !== null && `${dir}/folder.json` in current;
     }
     return MANAGED_FILE.test(path);
   };

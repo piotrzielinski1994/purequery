@@ -42,6 +42,9 @@ function serializeInto(
         null,
         2,
       );
+      if (node.dotenv) {
+        files[`${dir}/.env`] = node.dotenv;
+      }
       serializeInto(files, node.children, `${dir}/`);
       return;
     }
@@ -107,6 +110,9 @@ function buildLevel(
       }
       continue;
     }
+    if (rest.endsWith("/.env")) {
+      continue;
+    }
     subdirs.add(rest.slice(0, slashIndex));
   }
 
@@ -134,11 +140,13 @@ function buildLevel(
       parsed && typeof parsed.name === "string" ? parsed.name : segment;
     const order =
       parsed && typeof parsed.order === "number" ? parsed.order : undefined;
+    const dotenv = raw === undefined ? undefined : files[`${dir}/.env`];
     const folder: FolderNode = {
       kind: "folder",
       id,
       name,
       children: buildLevel(files, `${dir}/`, skipped),
+      ...(dotenv === undefined ? {} : { dotenv }),
     };
     return [{ order, node: folder }];
   });

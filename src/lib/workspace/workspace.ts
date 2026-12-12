@@ -264,7 +264,7 @@ export function mergeDatabaseFile(value: unknown): PersistedDatabase | null {
   if (engine === "mongodb") {
     if (
       typeof host !== "string" ||
-      typeof port !== "number" ||
+      (typeof port !== "number" && typeof port !== "string") ||
       typeof database !== "string" ||
       typeof user !== "string" ||
       typeof password !== "string"
@@ -296,7 +296,7 @@ export function mergeDatabaseFile(value: unknown): PersistedDatabase | null {
     typeof engine !== "string" ||
     !NETWORK_ENGINES.has(engine as DbEngine) ||
     typeof host !== "string" ||
-    typeof port !== "number" ||
+    (typeof port !== "number" && typeof port !== "string") ||
     typeof database !== "string" ||
     typeof user !== "string" ||
     typeof password !== "string"

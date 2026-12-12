@@ -23,6 +23,9 @@
     }
   },
   "plugins": {
+    "fs": {
+      "requireLiteralLeadingDot": false
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMwNzQxOEZCNUNGQzIyOTcKUldTWEl2eGMreGgwTUpFMEdQMVVwanhwWVRRblJxaVRCWXJBWmF4R2YwSFI1OHRqWjVQdGh1L0wK",
       "endpoints": [

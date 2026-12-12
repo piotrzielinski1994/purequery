@@ -1,5 +1,6 @@
 import type { FileMap } from "@/lib/workspace/disk-format";
 import type { ReadResult, WorkspaceFs, WriteResult } from "@/lib/workspace/fs";
+import { planReconcile } from "@/lib/workspace/reconcile";
 
 export function createInMemoryWorkspaceFs(
   workspaces: Record<string, FileMap>,
@@ -16,7 +17,20 @@ export function createInMemoryWorkspaceFs(
       return Promise.resolve({ ok: true, files });
     },
     writeWorkspace: (rootPath, files): Promise<WriteResult> => {
-      workspaces[rootPath] = files;
+      const current = workspaces[rootPath] ?? {};
+      const plan = planReconcile(current, files);
+      workspaces[rootPath] = {
+        ...Object.fromEntries(
+          Object.entries(current).filter(
+            ([path]) => !plan.remove.includes(path),
+          ),
+        ),
+        ...plan.write,
+      };
+      return Promise.resolve({ ok: true });
+    },
+    writeEnv: (rootPath, text): Promise<WriteResult> => {
+      workspaces[rootPath] = { ...workspaces[rootPath], ".env": text };
       return Promise.resolve({ ok: true });
     },
   };

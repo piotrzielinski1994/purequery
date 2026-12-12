@@ -115,6 +115,7 @@ describe("WorkspaceLoader logging (STACK-F1)", () => {
       readWorkspace: () =>
         Promise.resolve({ ok: false, error: "EACCES: permission denied" }),
       writeWorkspace: vi.fn(() => Promise.resolve({ ok: true as const })),
+      writeEnv: vi.fn(() => Promise.resolve({ ok: true as const })),
     };
 
     renderLoader({ workspacePath: "/ws/locked", fs });
@@ -268,6 +269,7 @@ describe("WorkspaceLoader empty state (TC-014)", () => {
     const fs: WorkspaceFs = {
       readWorkspace: () => Promise.resolve({ ok: false, error: "no path" }),
       writeWorkspace,
+      writeEnv: vi.fn(() => Promise.resolve({ ok: true as const })),
     };
 
     renderLoader({ workspacePath: undefined, fs });
@@ -325,6 +327,7 @@ describe("WorkspaceLoader write failure", () => {
           error: "Failed to write workspace: forbidden path: /ws/locked",
         }),
       ),
+      writeEnv: vi.fn(() => Promise.resolve({ ok: true as const })),
     };
     renderLoader({ workspacePath: "/ws/locked", fs });
 

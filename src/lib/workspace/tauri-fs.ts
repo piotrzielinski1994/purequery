@@ -14,7 +14,7 @@ import {
 } from "@/lib/workspace/reconcile";
 
 const MANAGED_FILE =
-  /(?:^|\/)folder\.json$|\.db\.json$|^purequery\.workspace\.json$/;
+  /(?:^|\/)folder\.json$|\.db\.json$|^purequery\.workspace\.json$|(?:^|\/)\.env$/;
 
 async function toResult<T>(
   promise: Promise<T>,
@@ -98,6 +98,22 @@ export function createTauriWorkspaceFs(): WorkspaceFs {
       // Serialised: an overlapping write would reconcile against a stale disk listing and leave the
       // previous slug's file behind (a per-keystroke rename produced q/qw/qwe.db.json, one id).
       const run = queue.then(() => writeOnce(rootPath, files));
+      queue = run;
+      return run;
+    },
+    writeEnv: (rootPath, text): Promise<WriteResult> => {
+      const run = queue.then(async (): Promise<WriteResult> => {
+        const written = await toResult(
+          (async (): Promise<void> => {
+            await mkdir(rootPath, { recursive: true });
+            await writeTextFile(`${rootPath}/.env`, text);
+          })(),
+        );
+        if (!written.ok) {
+          return { ok: false, error: `Failed to write .env: ${written.error}` };
+        }
+        return { ok: true };
+      });
       queue = run;
       return run;
     },

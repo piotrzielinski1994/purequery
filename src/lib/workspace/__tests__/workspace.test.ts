@@ -72,8 +72,8 @@ describe("mergeDatabaseFile engine variants", () => {
 
 describe("mergeDatabaseFile malformed database", () => {
   // AC-002, E-3 - behavior
-  it("should return null for a database whose port is not a number", () => {
-    expect(mergeDatabaseFile({ ...validDatabase, port: "5432" })).toBeNull();
+  it("should return null for a database whose port is neither a number nor a string", () => {
+    expect(mergeDatabaseFile({ ...validDatabase, port: true })).toBeNull();
   });
 
   // AC-002, E-3 - behavior
