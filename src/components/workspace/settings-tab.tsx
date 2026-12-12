@@ -44,7 +44,7 @@ const DEFAULT_PORTS = new Set<number>(Object.values(DEFAULT_PORT_BY_ENGINE));
 type ConnectionForm = {
   engine: DbEngine;
   host: string;
-  port: number;
+  port: number | string;
   database: string;
   user: string;
   password: string;
@@ -467,9 +467,10 @@ function ConnectionForm({ node }: { node: DatabaseNode }) {
     setForm((current) => ({
       ...current,
       engine,
-      port: DEFAULT_PORTS.has(current.port)
-        ? (DEFAULT_PORT_BY_ENGINE[engine] ?? current.port)
-        : current.port,
+      port:
+        typeof current.port === "number" && DEFAULT_PORTS.has(current.port)
+          ? (DEFAULT_PORT_BY_ENGINE[engine] ?? current.port)
+          : current.port,
     }));
 
   const isConnectable = (() => {

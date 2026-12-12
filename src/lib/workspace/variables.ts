@@ -1,3 +1,4 @@
+import type { EnvMap } from "@/lib/workspace/dotenv";
 import type { Variable } from "@/lib/workspace/model";
 
 // Result of expanding {{name}} placeholders: ok with the substituted SQL, or err listing the
@@ -40,4 +41,65 @@ export function substituteVariables(
       (_match, name: string) => values.get(name) ?? "",
     ),
   };
+}
+
+export type TokenSubstitution =
+  | { ok: true; sql: string }
+  | { ok: false; missingVars: string[]; missingEnv: string[] };
+
+const RUN_TOKEN =
+  /\{\{\s*(?:process\.env\.([A-Za-z0-9_]+)|([A-Za-z0-9_]+))\s*\}\}/g;
+
+export function substituteTokens(
+  sql: string,
+  variables: Variable[],
+  env: EnvMap,
+): TokenSubstitution {
+  const values = new Map(variables.map((v) => [v.name, v.value]));
+  const matches = [...sql.matchAll(RUN_TOKEN)];
+  const missingVars = [
+    ...new Set(
+      matches
+        .map((match) => match[2])
+        .filter(
+          (name): name is string => name !== undefined && !values.has(name),
+        ),
+    ),
+  ];
+  const missingEnv = [
+    ...new Set(
+      matches
+        .map((match) => match[1])
+        .filter((key): key is string => key !== undefined && !env.has(key)),
+    ),
+  ];
+  if (missingVars.length > 0 || missingEnv.length > 0) {
+    return { ok: false, missingVars, missingEnv };
+  }
+  return {
+    ok: true,
+    sql: sql.replace(
+      RUN_TOKEN,
+      (_match, key: string | undefined, name: string | undefined) =>
+        key === undefined
+          ? (values.get(name ?? "") ?? "")
+          : (env.get(key)?.value ?? ""),
+    ),
+  };
+}
+
+export function describeMissing(
+  missingVars: string[],
+  missingEnv: string[],
+): string {
+  return [
+    missingVars.length > 0
+      ? `Undefined variable(s): ${missingVars.join(", ")}`
+      : "",
+    missingEnv.length > 0
+      ? `Undefined .env key(s): ${missingEnv.join(", ")}`
+      : "",
+  ]
+    .filter((part) => part.length > 0)
+    .join("; ");
 }

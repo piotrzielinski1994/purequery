@@ -14,7 +14,7 @@ export type PersistedNetworkDatabase = {
   name: string;
   engine: NetworkEngine;
   host: string;
-  port: number;
+  port: number | string;
   database: string;
   user: string;
   password: string;
@@ -48,7 +48,7 @@ export type PersistedMongoDatabase = {
   name: string;
   engine: "mongodb";
   host: string;
-  port: number;
+  port: number | string;
   database: string;
   user: string;
   password: string;

@@ -11,7 +11,7 @@ export type NetworkEngine = "postgres" | "mysql" | "sqlserver";
 export type NetworkConnection = {
   engine: NetworkEngine;
   host: string;
-  port: number;
+  port: number | string;
   database: string;
   user: string;
   password: string;
@@ -28,7 +28,7 @@ export type SqliteConnection = {
 export type MongoConnection = {
   engine: "mongodb";
   host: string;
-  port: number;
+  port: number | string;
   database: string;
   user: string;
   password: string;
@@ -262,6 +262,7 @@ export type FolderNode = {
   id: string;
   name: string;
   children: TreeNode[];
+  dotenv?: string;
 };
 
 export type TreeNode = FolderNode | DatabaseNode | TableNode;
