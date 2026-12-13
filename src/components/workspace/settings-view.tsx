@@ -115,11 +115,7 @@ export function SettingsView() {
         </TabsList>
       </div>
       <TabsContent value="theme" className="min-h-0 flex-1">
-        <ScrollArea className="h-full">
-          <div className={SECTION_BODY}>
-            <ThemeSection />
-          </div>
-        </ScrollArea>
+        <ThemeSection />
       </TabsContent>
       <TabsContent value="row-limit" className="min-h-0 flex-1">
         <ScrollArea className="h-full">

@@ -1,9 +1,13 @@
-import { Prec } from "@codemirror/state";
-import { keymap } from "@codemirror/view";
-import { applyDefaults, Button, diffOverrides } from "@pziel/pureui";
+import {
+  applyDefaults,
+  Button,
+  diffOverrides,
+  useIsPaneFocused,
+} from "@pziel/pureui";
 import CodeMirror from "@uiw/react-codemirror";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { makeSchemaExtensions } from "@/components/workspace/schema-intellisense";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 import { themeColorsJsonSchema } from "@/lib/config-schema/json-schemas";
 import type {
   ThemeColorOverrides,
@@ -51,81 +55,75 @@ function parseThemeColors(text: string): ThemeColors | null {
 
 function ColorEditor() {
   const { settings, saveThemeColors } = useSettings();
+  const { registerActiveEditor } = useWorkspace();
+  const isPaneFocused = useIsPaneFocused();
   const effective = applyDefaults(settings.theme.colors, DEFAULT_THEME_COLORS);
-  const [text, setText] = useState(() => JSON.stringify(effective, null, 2));
-  const parsed = parseThemeColors(text);
-  const canSave = parsed !== null;
+  const saved = JSON.stringify(effective, null, 2);
+  const [text, setText] = useState(saved);
 
-  // Persist the current buffer's sparse diff. Reads the live editor doc the keymap passes in (Mod+S)
-  // or the React `text` (Save button) - both resolve to the same content.
-  const persist = (raw: string) => {
-    const value = parseThemeColors(raw);
-    if (!value) {
+  const [seed, setSeed] = useState(saved);
+  if (seed !== saved) {
+    setSeed(saved);
+    setText(saved);
+  }
+
+  const parsed = parseThemeColors(text);
+  const saveRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    saveRef.current = () => {
+      if (parsed !== null) {
+        saveThemeColors(
+          diffOverrides(
+            parsed,
+            DEFAULT_THEME_COLORS,
+            APP_TOKENS,
+            EDITOR_TOKENS,
+          ),
+        );
+      }
+    };
+  }, [parsed, saveThemeColors]);
+
+  const isDirty = text !== saved;
+  const canSave = parsed !== null;
+  useEffect(() => {
+    if (!isPaneFocused) {
       return;
     }
-    saveThemeColors(
-      diffOverrides(value, DEFAULT_THEME_COLORS, APP_TOKENS, EDITOR_TOKENS),
-    );
-  };
-  const save = () => persist(text);
+    registerActiveEditor({
+      scope: { kind: "theme" },
+      isDirty,
+      canSave,
+      save: () => saveRef.current(),
+    });
+    return () => registerActiveEditor(null);
+  }, [isDirty, canSave, isPaneFocused, registerActiveEditor]);
 
-  // Mod+S inside the editor saves; `run` receives the live EditorView, so it reads the current doc
-  // directly (no ref, no stale closure). Stable extension list - keyed on nothing, never churns.
   const extensions = useMemo(
-    () => [
-      Prec.highest(
-        keymap.of([
-          {
-            key: "Mod-s",
-            run: (view) => {
-              const value = parseThemeColors(view.state.doc.toString());
-              if (value) {
-                saveThemeColors(
-                  diffOverrides(
-                    value,
-                    DEFAULT_THEME_COLORS,
-                    APP_TOKENS,
-                    EDITOR_TOKENS,
-                  ),
-                );
-              }
-              return true;
-            },
-          },
-        ]),
-      ),
-      ...makeSchemaExtensions(themeColorsJsonSchema),
-    ],
-    [saveThemeColors],
+    () => makeSchemaExtensions(themeColorsJsonSchema),
+    [],
   );
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="h-72 min-h-0 border border-border">
-        <CodeMirror
-          value={text}
-          onChange={setText}
-          theme="none"
-          extensions={extensions}
-          height="100%"
-          className="h-full text-xs"
-        />
-      </div>
-      <div className="flex">
-        <Button type="button" onClick={save} disabled={!canSave}>
-          Save
-        </Button>
-      </div>
-    </div>
+    <CodeMirror
+      value={text}
+      onChange={setText}
+      theme="none"
+      extensions={extensions}
+      height="100%"
+      className="h-full text-xs"
+    />
   );
 }
 
+// Fills the section body: fixed top matter (mode + copy), then the color editor
+// grows to consume the rest of the height.
 export function ThemeSection() {
   const { settings, saveThemeMode } = useSettings();
   const mode = settings.theme.mode;
 
   return (
-    <section className="flex flex-col gap-1">
+    <section className="flex h-full min-h-0 flex-col gap-1 p-6">
       <h2 className="text-lg font-medium">Theme</h2>
       <p className="text-sm text-muted-foreground">
         Choose the app appearance, or follow your OS preference.
@@ -148,10 +146,11 @@ export function ThemeSection() {
         })}
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        Customize colors per mode. Edit a value to override it, or set it back
-        to the default to clear the override, then Save.
+        Customize colors per mode. Each token shows its current value; edit a
+        value to override it, or set it back to the default to clear the
+        override. Save with the save shortcut.
       </p>
-      <div className="mt-2">
+      <div className="mt-2 min-h-0 flex-1 border border-border">
         <ColorEditor />
       </div>
     </section>

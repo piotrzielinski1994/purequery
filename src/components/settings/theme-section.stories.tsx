@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ThemeSection } from "@/components/settings/theme-section";
-import { withFrame } from "@/test/stories";
+import { withFrame, withWorkspace } from "@/test/stories";
 
 const meta = {
   title: "Settings/ThemeSection",
   component: ThemeSection,
   tags: ["autodocs"],
-  decorators: [withFrame("w-[40rem] p-4")],
+  decorators: [withWorkspace(), withFrame("h-[36rem] w-[40rem]")],
 } satisfies Meta<typeof ThemeSection>;
 
 export default meta;

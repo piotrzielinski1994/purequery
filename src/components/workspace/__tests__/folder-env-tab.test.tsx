@@ -215,6 +215,36 @@ describe("folder Env tab close confirm (AC-011)", () => {
   });
 });
 
+describe("close others / close all with a dirty folder tab (AC-011)", () => {
+  // AC-011 - behavior (close confirm)
+  it("should count the dirty tabs in the confirm of Close other tabs and Close all", async () => {
+    const user = userEvent.setup();
+    renderWorkspace({
+      files: BASE,
+      settings: { openTabIds: ["db-orders"], activeTabId: "db-orders" },
+    });
+
+    await openFolderEnv();
+    await user.type(empties()[0], "K");
+
+    const ordersTab = within(
+      screen.getAllByRole("tablist", { name: "Open tabs" })[0],
+    ).getByRole("tab", { name: /orders/ });
+    fireEvent.contextMenu(ordersTab);
+    fireEvent.click(menuItem("Close other tabs"));
+    const others = await screen.findByRole("dialog", {
+      name: "Unsaved changes",
+    });
+    expect(others).toHaveTextContent("1 other open tab has unsaved changes.");
+    await user.click(within(others).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.contextMenu(ordersTab);
+    fireEvent.click(menuItem("Close all"));
+    const all = await screen.findByRole("dialog", { name: "Unsaved changes" });
+    expect(all).toHaveTextContent("1 open tabs have unsaved changes.");
+  });
+});
+
 describe("folder Env tab over a stray .env (AC-012)", () => {
   // AC-012 (edge) - behavior (persisted data)
   it("should show the keys of a .env in a directory without folder.json and keep them on the first save", async () => {

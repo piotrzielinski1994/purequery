@@ -105,7 +105,10 @@ export type SplitOrientation = "horizontal" | "vertical";
 
 // The .env editor that owns Cmd+S and the close-confirm: the root .env in Settings or one folder's
 // Env tab. Only the focused pane's editor registers.
-export type EditorScope = { kind: "env" } | { kind: "folder"; id: string };
+export type EditorScope =
+  | { kind: "env" }
+  | { kind: "theme" }
+  | { kind: "folder"; id: string };
 
 export type ActiveEditor = {
   scope: EditorScope;
@@ -114,7 +117,14 @@ export type ActiveEditor = {
   save: () => void;
 };
 
-export type PendingClose = { tabId: string; close: () => void } | null;
+export type CloseKind = "one" | "others" | "all";
+
+export type PendingClose = {
+  kind: CloseKind;
+  tabId: string;
+  dirtyCount: number;
+  close: () => void;
+} | null;
 
 type MutationBase = {
   id: string;
@@ -256,7 +266,7 @@ type WorkspaceContextValue = {
   // The Cmd+S entry point: saves the dirty active editor, toasts "Saved" for a clean one.
   saveActive: () => void;
   // Runs close() at once, or holds it behind the unsaved-changes confirm when one of tabIds is dirty.
-  requestClose: (tabIds: string[], close: () => void) => void;
+  requestClose: (tabIds: string[], close: () => void, kind?: CloseKind) => void;
   pendingClose: PendingClose;
   popupCanSave: boolean;
   confirmPendingClose: () => void;
@@ -1149,12 +1159,8 @@ export function WorkspaceProvider({
   const dirtyTabIds = useMemo<ReadonlySet<string>>(
     () =>
       new Set(
-        activeEditor?.isDirty
-          ? [
-              activeEditor.scope.kind === "env"
-                ? SETTINGS_TAB_ID
-                : activeEditor.scope.id,
-            ]
+        activeEditor?.isDirty && activeEditor.scope.kind === "folder"
+          ? [activeEditor.scope.id]
           : [],
       ),
     [activeEditor],
@@ -1388,14 +1394,23 @@ export function WorkspaceProvider({
       return true;
     };
 
-    const requestClose = (tabIds: string[], close: () => void) => {
-      const dirtyId = tabIds.find((id) => dirtyTabIds.has(id));
-      if (dirtyId === undefined) {
+    const requestClose = (
+      tabIds: string[],
+      close: () => void,
+      kind: CloseKind = "one",
+    ) => {
+      const dirtyIds = tabIds.filter((id) => dirtyTabIds.has(id));
+      if (dirtyIds.length === 0) {
         close();
         return;
       }
-      log.info(`tab: close pending unsaved node_id=${dirtyId}`);
-      setPendingClose({ tabId: dirtyId, close });
+      log.info(`tab: close pending unsaved node_id=${dirtyIds[0]}`);
+      setPendingClose({
+        kind,
+        tabId: dirtyIds[0],
+        dirtyCount: dirtyIds.length,
+        close,
+      });
     };
 
     const closeTab = (id: string) =>
@@ -1511,14 +1526,19 @@ export function WorkspaceProvider({
               closeOtherPaneTabs(current, current.focusedPaneId, keepId),
             );
           },
+          "others",
         ),
       closeAllTabs: () =>
-        requestClose(openTabIds, () => {
-          log.info(`tab: close all count=${openTabIds.length}`);
-          setPanes((current) =>
-            closeAllPaneTabs(current, current.focusedPaneId),
-          );
-        }),
+        requestClose(
+          openTabIds,
+          () => {
+            log.info(`tab: close all count=${openTabIds.length}`);
+            setPanes((current) =>
+              closeAllPaneTabs(current, current.focusedPaneId),
+            );
+          },
+          "all",
+        ),
       registerActiveEditor,
       dirtyTabIds,
       saveActive: () => {
@@ -2294,12 +2314,16 @@ export function PaneScope({
     if (!pane) {
       return null;
     }
-    const requestPaneClose = (tabIds: string[], close: () => void) => {
+    const requestPaneClose = (
+      tabIds: string[],
+      close: () => void,
+      kind?: CloseKind,
+    ) => {
       if (paneId !== panes.focusedPaneId) {
         close();
         return;
       }
-      workspace.requestClose(tabIds, close);
+      workspace.requestClose(tabIds, close, kind);
     };
     return {
       ...workspace,
@@ -2328,12 +2352,17 @@ export function PaneScope({
               closeOtherPaneTabs(current, paneId, keepId),
             );
           },
+          "others",
         ),
       closeAllTabs: () =>
-        requestPaneClose(pane.tabIds, () => {
-          log.info(`tab: close all count=${pane.tabIds.length}`);
-          updatePanes((current) => closeAllPaneTabs(current, paneId));
-        }),
+        requestPaneClose(
+          pane.tabIds,
+          () => {
+            log.info(`tab: close all count=${pane.tabIds.length}`);
+            updatePanes((current) => closeAllPaneTabs(current, paneId));
+          },
+          "all",
+        ),
       setDatabaseTab: (tab) =>
         updatePanes((current) => setPaneDatabaseTab(current, paneId, tab)),
     };

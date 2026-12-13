@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe("Settings Env grid (AC-010)", () => {
   // AC-010, TC-020 - behavior (persisted data + UI state)
-  it("should seed the grid from the root .env, mark the Settings tab dirty on a change and write KEY=value lines without comments on Mod+S", async () => {
+  it("should seed the grid from the root .env, keep the Settings tab without a dirty mark on a change and write KEY=value lines without comments on Mod+S", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: { ".env": "# c\nK=1", "orders.db.json": DB },
@@ -89,18 +89,12 @@ describe("Settings Env grid (AC-010)", () => {
     const value = within(section).getByDisplayValue("1");
     await user.clear(value);
     await user.type(value, "2");
-    expect(settingsTab()).toHaveAttribute(
-      "aria-description",
-      "Unsaved changes",
-    );
+    expect(settingsTab()).not.toHaveAttribute("aria-description");
     expect(workspaceFiles(workspaces)[".env"]).toBe("# c\nK=1");
 
     pressSave();
 
     await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"));
-    await waitFor(() =>
-      expect(settingsTab()).not.toHaveAttribute("aria-description"),
-    );
     expect(toast).toHaveBeenCalledWith("Saved");
     expect(
       linesMatching(/^workspace: dotenv save scope=root keys=1$/, "info"),
@@ -108,7 +102,7 @@ describe("Settings Env grid (AC-010)", () => {
   });
 
   // AC-010, TC-021 (negative) - behavior
-  it("should keep the rows and the dirty mark, toast and log an error if writing the root .env fails", async () => {
+  it("should keep the rows, toast and log an error if writing the root .env fails", async () => {
     const user = userEvent.setup();
     renderWorkspace({
       files: { ".env": "K=1", "orders.db.json": DB },
@@ -131,10 +125,6 @@ describe("Settings Env grid (AC-010)", () => {
       expect(toast.error).toHaveBeenCalledWith("Failed to save .env"),
     );
     expect(within(section).getByDisplayValue("2")).toBeInTheDocument();
-    expect(settingsTab()).toHaveAttribute(
-      "aria-description",
-      "Unsaved changes",
-    );
     expect(
       linesMatching(/^workspace: dotenv save failed scope=root/, "error"),
     ).toHaveLength(1);
@@ -168,8 +158,8 @@ describe("Settings Env grid (AC-010)", () => {
     await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"));
   });
 
-  // AC-010 - behavior (close confirm)
-  it("should ask before closing a dirty Settings tab and write the .env if Save is picked", async () => {
+  // AC-010 - behavior (close)
+  it("should close Settings with unsaved Env edits without a confirm and without writing", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: { ".env": "K=1", "orders.db.json": DB },
@@ -182,44 +172,15 @@ describe("Settings Env grid (AC-010)", () => {
     await user.type(value, "2");
 
     await user.click(screen.getByRole("button", { name: "Close Settings" }));
-    const dialog = await screen.findByRole("dialog", {
-      name: "Unsaved changes",
-    });
-    expect(dialog).toHaveTextContent("Settings has unsaved changes.");
-    expect(workspaceFiles(workspaces)[".env"]).toBe("K=1");
-
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-
-    await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"));
-    expect(
-      screen.queryByRole("button", { name: "Close Settings" }),
-    ).not.toBeInTheDocument();
-  });
-
-  // AC-010 - behavior (close confirm)
-  it("should close a dirty Settings tab without writing if Discard is picked", async () => {
-    const user = userEvent.setup();
-    const { workspaces } = renderWorkspace({
-      files: { ".env": "K=1", "orders.db.json": DB },
-    });
-
-    await openSettings();
-    const section = await envSection();
-    const value = within(section).getByDisplayValue("1");
-    await user.clear(value);
-    await user.type(value, "2");
-
-    await user.click(screen.getByRole("button", { name: "Close Settings" }));
-    const dialog = await screen.findByRole("dialog", {
-      name: "Unsaved changes",
-    });
-    await user.click(within(dialog).getByRole("button", { name: "Discard" }));
 
     await waitFor(() =>
       expect(
         screen.queryByRole("button", { name: "Close Settings" }),
       ).not.toBeInTheDocument(),
     );
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes" }),
+    ).not.toBeInTheDocument();
     expect(workspaceFiles(workspaces)[".env"]).toBe("K=1");
   });
 });

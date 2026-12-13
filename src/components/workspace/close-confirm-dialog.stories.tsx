@@ -1,12 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef } from "react";
 import { CloseConfirmDialog } from "@/components/workspace/close-confirm-dialog";
-import { useWorkspace } from "@/components/workspace/workspace-context";
+import {
+  type CloseKind,
+  useWorkspace,
+} from "@/components/workspace/workspace-context";
 import { withWorkspace } from "@/test/stories";
 
 const STAGING = "folder-staging";
 
-function PendingClose({ canSave }: { canSave: boolean }) {
+function PendingClose({
+  canSave,
+  kind = "one",
+}: {
+  canSave: boolean;
+  kind?: CloseKind;
+}) {
   const { registerActiveEditor, dirtyTabIds, requestClose } = useWorkspace();
   const hasAsked = useRef(false);
   useEffect(() => {
@@ -22,8 +31,8 @@ function PendingClose({ canSave }: { canSave: boolean }) {
       return;
     }
     hasAsked.current = true;
-    requestClose([STAGING], () => {});
-  }, [dirtyTabIds, requestClose]);
+    requestClose([STAGING], () => {}, kind);
+  }, [dirtyTabIds, kind, requestClose]);
   return null;
 }
 
@@ -57,6 +66,36 @@ export const Unsaveable: Story = {
     (Story) => (
       <>
         <PendingClose canSave={false} />
+        <Story />
+      </>
+    ),
+    withWorkspace({
+      initialOpenTabIds: [STAGING],
+      initialActiveTabId: STAGING,
+    }),
+  ],
+};
+
+export const CloseOthers: Story = {
+  decorators: [
+    (Story) => (
+      <>
+        <PendingClose canSave kind="others" />
+        <Story />
+      </>
+    ),
+    withWorkspace({
+      initialOpenTabIds: [STAGING],
+      initialActiveTabId: STAGING,
+    }),
+  ],
+};
+
+export const CloseAll: Story = {
+  decorators: [
+    (Story) => (
+      <>
+        <PendingClose canSave kind="all" />
         <Story />
       </>
     ),

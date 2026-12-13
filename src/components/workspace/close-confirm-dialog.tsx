@@ -21,12 +21,25 @@ export function CloseConfirmDialog() {
   } = useWorkspace();
 
   const isOpen = pendingClose !== null;
-  const name =
-    pendingClose === null
-      ? ""
-      : pendingClose.tabId === SETTINGS_TAB_ID
-        ? "Settings"
-        : (nodesById.get(pendingClose.tabId)?.name ?? pendingClose.tabId);
+
+  const describe = () => {
+    if (pendingClose === null) {
+      return "";
+    }
+    if (pendingClose.kind === "one") {
+      const name =
+        pendingClose.tabId === SETTINGS_TAB_ID
+          ? "Settings"
+          : (nodesById.get(pendingClose.tabId)?.name ?? pendingClose.tabId);
+      return `${name} has unsaved changes.`;
+    }
+    if (pendingClose.kind === "others") {
+      const count = pendingClose.dirtyCount;
+      const noun = count === 1 ? "tab has" : "tabs have";
+      return `${count} other open ${noun} unsaved changes.`;
+    }
+    return `${pendingClose.dirtyCount} open tabs have unsaved changes.`;
+  };
 
   return (
     <Dialog
@@ -41,7 +54,7 @@ export function CloseConfirmDialog() {
         <DialogHeader>
           <DialogTitle>Unsaved changes</DialogTitle>
           <DialogDescription>
-            {isOpen ? `${name} has unsaved changes.` : ""}
+            {describe()}
             {!popupCanSave &&
               " The workspace folder could not be read, so Save is off."}
           </DialogDescription>
