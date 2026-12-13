@@ -19,7 +19,7 @@ type LoadState =
       status: "loaded";
       tree: TreeNode[];
       consoleLines: string[];
-      rootEnvText: string;
+      rootEnvText: string | null;
     };
 
 const WORKSPACE_NAME = "Workspace";
@@ -67,7 +67,7 @@ export function WorkspaceLoader({
           status: "loaded",
           tree: [],
           consoleLines: [`[workspace] ${read.error}`],
-          rootEnvText: "",
+          rootEnvText: null,
         });
         return;
       }
@@ -200,7 +200,8 @@ export function WorkspaceLoader({
         });
       }}
       onOpenWorkspace={openWorkspace}
-      rootEnvText={state.rootEnvText}
+      rootEnvText={state.rootEnvText ?? ""}
+      isRootEnvReadable={state.rootEnvText !== null}
       onRootEnvSave={(text) => fs.writeEnv(workspacePath ?? "", text)}
     >
       <WorkspaceLayout />

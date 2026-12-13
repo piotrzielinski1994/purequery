@@ -14,7 +14,7 @@ export function EnvSection() {
 }
 
 function RootEnvEditor({ rootEnvText }: { rootEnvText: string }) {
-  const { saveRootEnv } = useWorkspace();
+  const { saveRootEnv, isRootEnvReadable } = useWorkspace();
   const [rows, setRows] = useState(() => dotenvRows(rootEnvText));
   const [isSaving, setIsSaving] = useState(false);
   const text = serializeDotenv(rows);
@@ -38,10 +38,16 @@ function RootEnvEditor({ rootEnvText }: { rootEnvText: string }) {
           keyLabel="key"
           onChange={setRows}
         />
+        {!isRootEnvReadable && (
+          <p className="text-sm text-muted-foreground">
+            The workspace folder could not be read, so Save is off to keep the
+            existing .env.
+          </p>
+        )}
         <Button
           size="sm"
           className="w-fit"
-          disabled={!isDirty || isSaving}
+          disabled={!isDirty || isSaving || !isRootEnvReadable}
           onClick={save}
         >
           Save

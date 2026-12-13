@@ -27,3 +27,13 @@ export const WithKeys: Story = {
 export const Empty: Story = {
   decorators: [withWorkspace({ rootEnvText: "", onRootEnvSave: saved })],
 };
+
+export const Unreadable: Story = {
+  decorators: [
+    withWorkspace({
+      rootEnvText: "",
+      isRootEnvReadable: false,
+      onRootEnvSave: saved,
+    }),
+  ],
+};

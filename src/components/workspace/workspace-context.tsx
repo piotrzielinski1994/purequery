@@ -226,6 +226,7 @@ type WorkspaceContextValue = {
   setDatabaseManualCommit: (id: string, manualCommit: boolean) => void;
   setDatabaseVariables: (id: string, variables: Variable[]) => void;
   rootEnvText: string | null;
+  isRootEnvReadable: boolean;
   saveRootEnv: (text: string) => Promise<boolean>;
   envFor: (databaseId: string) => EnvMap;
   setFolderEnv: (folderId: string, rows: Variable[]) => void;
@@ -970,6 +971,7 @@ type WorkspaceProviderProps = {
   // Called when the user wants to open a workspace folder (empty state button or palette command).
   onOpenWorkspace?: () => void;
   rootEnvText?: string;
+  isRootEnvReadable?: boolean;
   onRootEnvSave?: (text: string) => Promise<WriteResult>;
 };
 
@@ -995,6 +997,7 @@ export function WorkspaceProvider({
   onTreeChange,
   onOpenWorkspace,
   rootEnvText: initialRootEnvText,
+  isRootEnvReadable = true,
   onRootEnvSave,
 }: WorkspaceProviderProps) {
   const [tree, setTree] = useState(initialTree);
@@ -1521,6 +1524,7 @@ export function WorkspaceProvider({
         setTree((current) => setVariables(current, id, variables));
       },
       rootEnvText,
+      isRootEnvReadable,
       saveRootEnv: async (text) => {
         if (!onRootEnvSave) {
           return false;
@@ -1812,6 +1816,7 @@ export function WorkspaceProvider({
     getPanelGroup,
     tree,
     rootEnvText,
+    isRootEnvReadable,
     onRootEnvSave,
     consoleLinesState,
     expandedIds,

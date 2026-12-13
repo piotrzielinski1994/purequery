@@ -149,3 +149,25 @@ describe("Settings Workspace .env grid (AC-010)", () => {
     await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"));
   });
 });
+
+describe("Settings Workspace .env with an unreadable workspace (AC-010)", () => {
+  // AC-010 (negative) - behavior (persisted data + UI state)
+  it("should keep Save disabled with a note and leave the root .env untouched if the workspace folder could not be read", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({
+      files: { ".env": "K=kept" },
+      wrapFs: (fs) => ({
+        ...fs,
+        readWorkspace: () => Promise.resolve({ ok: false, error: "denied" }),
+      }),
+    });
+
+    await openSettings();
+    const section = await envSection();
+    await user.type(inputs(section)[0], "N");
+
+    expect(saveButton(section)).toBeDisabled();
+    expect(within(section).getByText(/could not be read/i)).toBeVisible();
+    expect(workspaceFiles(workspaces)[".env"]).toBe("K=kept");
+  });
+});
