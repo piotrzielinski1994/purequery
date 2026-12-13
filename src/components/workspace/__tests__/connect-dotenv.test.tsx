@@ -318,19 +318,17 @@ describe("open connection vs .env edits (AC-013)", () => {
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await user.click(await screen.findByRole("tab", { name: /^env$/i }));
-    const heading = await screen.findByRole("heading", {
-      name: "Workspace .env",
-    });
-    const section = (heading.closest("section") ??
-      heading.parentElement) as HTMLElement;
+    const section = await screen.findByRole("tabpanel", { name: /^env$/i });
     const value = within(section).getByDisplayValue("S3CR3T");
     await user.clear(value);
     await user.type(value, "N3W");
-    await user.click(within(section).getByRole("button", { name: /^save$/i }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     await waitFor(() =>
       expect(
-        within(section).getByRole("button", { name: /^save$/i }),
-      ).toBeDisabled(),
+        within(
+          screen.getAllByRole("tablist", { name: "Open tabs" })[0],
+        ).getByRole("tab", { name: /settings/i }),
+      ).not.toHaveAttribute("aria-description"),
     );
 
     expect(mockConnect).toHaveBeenCalledTimes(1);

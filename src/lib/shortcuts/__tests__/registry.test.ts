@@ -36,7 +36,13 @@ const EXPECTED_BY_SCOPE: Record<ShortcutScope, ShortcutActionId[]> = {
     "focus-pane-down",
     "close-pane",
   ],
-  tab: ["next-tab", "prev-tab", "close-tab", "close-other-tabs"],
+  tab: [
+    "next-tab",
+    "prev-tab",
+    "close-tab",
+    "close-other-tabs",
+    "save-active-editor",
+  ],
   grid: [
     "toggle-record-view",
     "delete-rows",

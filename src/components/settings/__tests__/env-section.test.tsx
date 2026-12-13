@@ -38,10 +38,7 @@ async function openSettings() {
 }
 
 async function envSection(): Promise<HTMLElement> {
-  const heading = await screen.findByRole("heading", {
-    name: "Workspace .env",
-  });
-  return (heading.closest("section") ?? heading.parentElement) as HTMLElement;
+  return screen.findByRole("tabpanel", { name: /^env$/i });
 }
 
 function inputs(section: HTMLElement): HTMLInputElement[] {
@@ -50,8 +47,13 @@ function inputs(section: HTMLElement): HTMLInputElement[] {
     .filter((el): el is HTMLInputElement => el.tagName === "INPUT");
 }
 
-const saveButton = (section: HTMLElement) =>
-  within(section).getByRole("button", { name: /^save$/i });
+const settingsTab = () =>
+  within(screen.getAllByRole("tablist", { name: "Open tabs" })[0]).getByRole(
+    "tab",
+    { name: /settings/i },
+  );
+
+const pressSave = () => fireEvent.keyDown(window, { key: "s", ctrlKey: true });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,9 +61,9 @@ beforeEach(() => {
   __resetInFlightConnects();
 });
 
-describe("Settings Workspace .env grid (AC-010)", () => {
+describe("Settings Env grid (AC-010)", () => {
   // AC-010, TC-020 - behavior (persisted data + UI state)
-  it("should seed the grid from the root .env, enable Save on a change and write KEY=value lines without comments on Save", async () => {
+  it("should seed the grid from the root .env, mark the Settings tab dirty on a change and write KEY=value lines without comments on Mod+S", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: { ".env": "# c\nK=1", "orders.db.json": DB },
@@ -76,23 +78,37 @@ describe("Settings Workspace .env grid (AC-010)", () => {
       "",
       "",
     ]);
-    expect(saveButton(section)).toBeDisabled();
+    expect(settingsTab()).not.toHaveAttribute("aria-description");
+    expect(
+      within(section).queryByRole("button", { name: /^save$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Workspace .env" }),
+    ).not.toBeInTheDocument();
 
     const value = within(section).getByDisplayValue("1");
     await user.clear(value);
     await user.type(value, "2");
-    expect(saveButton(section)).toBeEnabled();
-    await user.click(saveButton(section));
+    expect(settingsTab()).toHaveAttribute(
+      "aria-description",
+      "Unsaved changes",
+    );
+    expect(workspaceFiles(workspaces)[".env"]).toBe("# c\nK=1");
+
+    pressSave();
 
     await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"));
-    await waitFor(() => expect(saveButton(section)).toBeDisabled());
+    await waitFor(() =>
+      expect(settingsTab()).not.toHaveAttribute("aria-description"),
+    );
+    expect(toast).toHaveBeenCalledWith("Saved");
     expect(
       linesMatching(/^workspace: dotenv save scope=root keys=1$/, "info"),
     ).toHaveLength(1);
   });
 
   // AC-010, TC-021 (negative) - behavior
-  it("should keep the rows, keep Save enabled, toast and log an error if writing the root .env fails", async () => {
+  it("should keep the rows and the dirty mark, toast and log an error if writing the root .env fails", async () => {
     const user = userEvent.setup();
     renderWorkspace({
       files: { ".env": "K=1", "orders.db.json": DB },
@@ -109,25 +125,28 @@ describe("Settings Workspace .env grid (AC-010)", () => {
     const value = within(section).getByDisplayValue("1");
     await user.clear(value);
     await user.type(value, "2");
-    await user.click(saveButton(section));
+    pressSave();
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Failed to save .env"),
     );
     expect(within(section).getByDisplayValue("2")).toBeInTheDocument();
-    expect(saveButton(section)).toBeEnabled();
+    expect(settingsTab()).toHaveAttribute(
+      "aria-description",
+      "Unsaved changes",
+    );
     expect(
       linesMatching(/^workspace: dotenv save failed scope=root/, "error"),
     ).toHaveLength(1);
   });
 
   // AC-010, TC-022 (edge) - behavior (persisted data)
-  it("should hide the section without a workspace and, with a workspace lacking .env, show only the blank row and create the .env on Save", async () => {
+  it("should show no grid without a workspace and, with a workspace lacking .env, show only the blank row and create the .env on Mod+S", async () => {
     const user = userEvent.setup();
     const empty = renderWorkspace({ noWorkspace: true });
     await openSettings();
     expect(
-      screen.queryByRole("heading", { name: "Workspace .env" }),
+      within(await envSection()).queryByRole("textbox"),
     ).not.toBeInTheDocument();
     empty.unmount();
 
@@ -137,22 +156,77 @@ describe("Settings Workspace .env grid (AC-010)", () => {
     const section = await envSection();
 
     expect(inputs(section).map((input) => input.value)).toEqual(["", ""]);
-    expect(saveButton(section)).toBeDisabled();
+    expect(settingsTab()).not.toHaveAttribute("aria-description");
 
     await user.type(inputs(section)[0], "K");
     const [materializedValue] = inputs(section).filter(
       (input) => input.value === "",
     );
     await user.type(materializedValue, "v");
-    await user.click(saveButton(section));
+    pressSave();
 
     await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"));
   });
+
+  // AC-010 - behavior (close confirm)
+  it("should ask before closing a dirty Settings tab and write the .env if Save is picked", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({
+      files: { ".env": "K=1", "orders.db.json": DB },
+    });
+
+    await openSettings();
+    const section = await envSection();
+    const value = within(section).getByDisplayValue("1");
+    await user.clear(value);
+    await user.type(value, "2");
+
+    await user.click(screen.getByRole("button", { name: "Close Settings" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes",
+    });
+    expect(dialog).toHaveTextContent("Settings has unsaved changes.");
+    expect(workspaceFiles(workspaces)[".env"]).toBe("K=1");
+
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"));
+    expect(
+      screen.queryByRole("button", { name: "Close Settings" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // AC-010 - behavior (close confirm)
+  it("should close a dirty Settings tab without writing if Discard is picked", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({
+      files: { ".env": "K=1", "orders.db.json": DB },
+    });
+
+    await openSettings();
+    const section = await envSection();
+    const value = within(section).getByDisplayValue("1");
+    await user.clear(value);
+    await user.type(value, "2");
+
+    await user.click(screen.getByRole("button", { name: "Close Settings" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Discard" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Close Settings" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(workspaceFiles(workspaces)[".env"]).toBe("K=1");
+  });
 });
 
-describe("Settings Workspace .env with an unreadable workspace (AC-010)", () => {
+describe("Settings Env with an unreadable workspace (AC-010)", () => {
   // AC-010 (negative) - behavior (persisted data + UI state)
-  it("should keep Save disabled with a note and leave the root .env untouched if the workspace folder could not be read", async () => {
+  it("should show a note and leave the root .env untouched on Mod+S if the workspace folder could not be read", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: { ".env": "K=kept" },
@@ -165,8 +239,9 @@ describe("Settings Workspace .env with an unreadable workspace (AC-010)", () => 
     await openSettings();
     const section = await envSection();
     await user.type(inputs(section)[0], "N");
+    pressSave();
 
-    expect(saveButton(section)).toBeDisabled();
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(within(section).getByText(/could not be read/i)).toBeVisible();
     expect(workspaceFiles(workspaces)[".env"]).toBe("K=kept");
   });

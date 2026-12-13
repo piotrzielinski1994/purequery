@@ -1,4 +1,3 @@
-mise WARN /mnt/c/Users/37813/projects/private/purestack/purequery/mise.toml is not trusted, run `mise trust` to enable it
 import {
   fireEvent,
   render,
@@ -376,6 +375,26 @@ const CASES: Case[] = [
     line: /^tab: close node_id=tbl-users\b/,
     effect: () =>
       expect(screen.queryByRole("tab", { name: "users" })).toBeNull(),
+  },
+  {
+    id: "save-active-editor",
+    arrange: async (user) => {
+      renderApp({
+        openTabIds: ["folder-staging"],
+        activeTabId: "folder-staging",
+      });
+      await waitForShell();
+      const [blankKey] = screen
+        .getAllByRole("textbox", { name: /^key \d+$/ })
+        .filter((input) => (input as HTMLInputElement).value === "");
+      await user.type(blankKey, "K");
+    },
+    fire: () => press({ key: "s", ctrlKey: true }),
+    line: /^workspace: dotenv save scope=folder folder_id=folder-staging keys=1\b/,
+    effect: () =>
+      expect(screen.getByRole("tab", { name: /staging/ })).not.toHaveAttribute(
+        "aria-description",
+      ),
   },
   {
     id: "close-other-tabs",

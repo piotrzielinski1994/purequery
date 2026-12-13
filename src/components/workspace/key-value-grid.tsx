@@ -8,27 +8,39 @@ const BLANK: Variable = { name: "", value: "" };
 const dropBlankNames = (rows: Variable[]) =>
   rows.filter((row) => row.name.trim() !== "");
 
+const isSameRows = (left: Variable[], right: Variable[]) =>
+  left.length === right.length &&
+  left.every(
+    (row, index) =>
+      row.name === right[index].name && row.value === right[index].value,
+  );
+
 export function KeyValueGrid({
-  initialRows,
+  rows,
   keyLabel,
   onChange,
 }: {
-  initialRows: Variable[];
+  rows: Variable[];
   keyLabel: "name" | "key";
   onChange: (rows: Variable[]) => void;
 }) {
-  // `draft` is the editing source of truth; it's seeded once from the initial rows. No reseed on
-  // their identity change: callers key this grid on the node id, so a node switch remounts it fresh,
-  // and per-keystroke persist (which drops blank-name rows) would otherwise churn the rows' identity
-  // and wipe an in-progress blank row (e.g. typing a value before a name).
-  const [draft, setDraft] = useState<Variable[]>(initialRows);
+  const [draft, setDraft] = useState<Variable[]>(rows);
 
-  // Mirror `draft` so an edit handler reads the latest rows without a stale closure (synced in an
-  // effect, never during render, per react-hooks/refs).
   const draftRef = useRef(draft);
   useEffect(() => {
     draftRef.current = draft;
   });
+
+  // Reseed when the upstream rows change identity (node switch / external save). The echo of
+  // this grid's own commit (blank-name rows dropped) is skipped, so a value typed into the blank
+  // row before its name survives.
+  const [seed, setSeed] = useState(rows);
+  if (seed !== rows) {
+    setSeed(rows);
+    if (!isSameRows(rows, dropBlankNames(draft))) {
+      setDraft(rows);
+    }
+  }
 
   const apply = (next: Variable[]) => {
     draftRef.current = next;
@@ -36,7 +48,6 @@ export function KeyValueGrid({
     onChange(dropBlankNames(next));
   };
 
-  // Editing the trailing blank row (index === draft.length) materializes it so a new blank appears.
   const editCell = (index: number, patch: Partial<Variable>) =>
     apply(
       index < draftRef.current.length

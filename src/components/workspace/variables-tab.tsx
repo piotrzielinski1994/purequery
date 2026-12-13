@@ -16,7 +16,7 @@ export function VariablesTab() {
   return (
     <KeyValueGrid
       key={activeNode.id}
-      initialRows={activeNode.variables}
+      rows={activeNode.variables}
       keyLabel="name"
       onChange={(rows) => setDatabaseVariables(activeNode.id, rows)}
     />

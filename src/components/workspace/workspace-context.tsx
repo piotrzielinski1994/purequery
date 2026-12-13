@@ -100,6 +100,19 @@ export type DatabaseTab =
 
 export type SplitOrientation = "horizontal" | "vertical";
 
+// The .env editor that owns Cmd+S and the close-confirm: the root .env in Settings or one folder's
+// Env tab. Only the focused pane's editor registers.
+export type EditorScope = { kind: "env" } | { kind: "folder"; id: string };
+
+export type ActiveEditor = {
+  scope: EditorScope;
+  isDirty: boolean;
+  canSave: boolean;
+  save: () => void;
+};
+
+export type PendingClose = { tabId: string; close: () => void } | null;
+
 type MutationBase = {
   id: string;
   tableId: string;
@@ -232,6 +245,18 @@ type WorkspaceContextValue = {
   saveRootEnv: (text: string) => Promise<boolean>;
   envFor: (databaseId: string) => EnvMap;
   setFolderEnv: (folderId: string, rows: Variable[]) => void;
+  registerActiveEditor: (editor: ActiveEditor | null) => void;
+  // The tab of the registered editor while it holds unsaved edits (drives the tab dot).
+  dirtyTabIds: ReadonlySet<string>;
+  // The Cmd+S entry point: saves the dirty active editor, toasts "Saved" for a clean one.
+  saveActive: () => void;
+  // Runs close() at once, or holds it behind the unsaved-changes confirm when one of tabIds is dirty.
+  requestClose: (tabIds: string[], close: () => void) => void;
+  pendingClose: PendingClose;
+  popupCanSave: boolean;
+  confirmPendingClose: () => void;
+  savePendingClose: () => void;
+  cancelPendingClose: () => void;
   saveScript: (databaseId: string, name: string, sql: string) => boolean;
   // Overwrite the sql of an EXISTING saved script (matched by name). Used when Cmd/Ctrl+S is pressed
   // while a named script is the active document - it saves in place, no name prompt.
@@ -1110,6 +1135,25 @@ export function WorkspaceProvider({
     Map<string, boolean>
   >(() => new Map());
   const [isMockDataOpen, setIsMockDataOpen] = useState(initialMockDataOpen);
+  const [activeEditor, setActiveEditor] = useState<ActiveEditor | null>(null);
+  const registerActiveEditor = useCallback(
+    (editor: ActiveEditor | null) => setActiveEditor(editor),
+    [],
+  );
+  const [pendingClose, setPendingClose] = useState<PendingClose>(null);
+  const dirtyTabIds = useMemo<ReadonlySet<string>>(
+    () =>
+      new Set(
+        activeEditor?.isDirty
+          ? [
+              activeEditor.scope.kind === "env"
+                ? SETTINGS_TAB_ID
+                : activeEditor.scope.id,
+            ]
+          : [],
+      ),
+    [activeEditor],
+  );
   const [isQuickOpenOpen, setIsQuickOpenOpen] = useState(initialQuickOpenOpen);
 
   // These actions are consumed by the heavy, memoized DataGrid (via table-card's commitEdit). They
@@ -1307,12 +1351,23 @@ export function WorkspaceProvider({
       setPanes((current) => openTab(current, current.focusedPaneId, id));
     };
 
-    const closeTab = (id: string) => {
-      if (openTabIds.includes(id)) {
-        log.info(`tab: close node_id=${id}`);
+    const requestClose = (tabIds: string[], close: () => void) => {
+      const dirtyId = tabIds.find((id) => dirtyTabIds.has(id));
+      if (dirtyId === undefined) {
+        close();
+        return;
       }
-      setPanes((current) => closePaneTab(current, current.focusedPaneId, id));
+      log.info(`tab: close pending unsaved node_id=${dirtyId}`);
+      setPendingClose({ tabId: dirtyId, close });
     };
+
+    const closeTab = (id: string) =>
+      requestClose([id], () => {
+        if (openTabIds.includes(id)) {
+          log.info(`tab: close node_id=${id}`);
+        }
+        setPanes((current) => closePaneTab(current, current.focusedPaneId, id));
+      });
 
     // Remove one or more tree nodes in a single pass: drop each from the tree, close any tab a
     // removed database (or a database inside a removed folder) had open, and forget its connection.
@@ -1415,15 +1470,62 @@ export function WorkspaceProvider({
       setActiveTab: (id) =>
         setPanes((current) => openTab(current, current.focusedPaneId, id)),
       closeTab,
-      closeOtherTabs: (keepId) => {
-        log.info(`tab: close others keep_id=${keepId}`);
-        setPanes((current) =>
-          closeOtherPaneTabs(current, current.focusedPaneId, keepId),
-        );
+      closeOtherTabs: (keepId) =>
+        requestClose(
+          openTabIds.filter((id) => id !== keepId),
+          () => {
+            log.info(`tab: close others keep_id=${keepId}`);
+            setPanes((current) =>
+              closeOtherPaneTabs(current, current.focusedPaneId, keepId),
+            );
+          },
+        ),
+      closeAllTabs: () =>
+        requestClose(openTabIds, () => {
+          log.info(`tab: close all count=${openTabIds.length}`);
+          setPanes((current) =>
+            closeAllPaneTabs(current, current.focusedPaneId),
+          );
+        }),
+      registerActiveEditor,
+      dirtyTabIds,
+      saveActive: () => {
+        if (!activeEditor) {
+          return;
+        }
+        if (activeEditor.isDirty) {
+          activeEditor.save();
+          return;
+        }
+        toast("Saved");
       },
-      closeAllTabs: () => {
-        log.info(`tab: close all count=${openTabIds.length}`);
-        setPanes((current) => closeAllPaneTabs(current, current.focusedPaneId));
+      requestClose,
+      pendingClose,
+      popupCanSave: activeEditor === null || activeEditor.canSave,
+      confirmPendingClose: () => {
+        if (pendingClose === null) {
+          return;
+        }
+        log.info(
+          `tab: close confirm choice=discard node_id=${pendingClose.tabId}`,
+        );
+        pendingClose.close();
+        setPendingClose(null);
+      },
+      savePendingClose: () => {
+        if (pendingClose === null || (activeEditor && !activeEditor.canSave)) {
+          return;
+        }
+        log.info(
+          `tab: close confirm choice=save node_id=${pendingClose.tabId}`,
+        );
+        activeEditor?.save();
+        pendingClose.close();
+        setPendingClose(null);
+      },
+      cancelPendingClose: () => {
+        log.info("tab: close confirm choice=cancel");
+        setPendingClose(null);
       },
       setDatabaseTab: (tab) =>
         setPanes((current) =>
@@ -1535,7 +1637,7 @@ export function WorkspaceProvider({
       rootEnvText,
       isRootEnvReadable,
       saveRootEnv: async (text) => {
-        if (!onRootEnvSave) {
+        if (!onRootEnvSave || !isRootEnvReadable) {
           return false;
         }
         const written = await onRootEnvSave(text);
@@ -1548,22 +1650,17 @@ export function WorkspaceProvider({
         log.info(
           `workspace: dotenv save scope=root keys=${parseDotenv(text).size}`,
         );
+        toast("Saved");
         return true;
       },
       envFor: (databaseId) => effectiveEnv(tree, rootEnvText ?? "", databaseId),
       setFolderEnv: (folderId, rows) => {
-        const node = nodesById.get(folderId);
         const dotenv = serializeDotenv(rows);
-        const previous =
-          node?.kind === "folder" ? parseDotenv(node.dotenv ?? "").size : 0;
-        const keys = parseDotenv(dotenv).size;
-        const message = `workspace: dotenv save scope=folder folder_id=${folderId} keys=${keys}`;
-        if (previous === keys) {
-          log.debug(message);
-        } else {
-          log.info(message);
-        }
+        log.info(
+          `workspace: dotenv save scope=folder folder_id=${folderId} keys=${parseDotenv(dotenv).size}`,
+        );
         setTree((current) => setFolderDotenv(current, folderId, dotenv));
+        toast("Saved");
       },
       saveScript: (databaseId, name, sql) => {
         const trimmed = name.trim();
@@ -1827,6 +1924,10 @@ export function WorkspaceProvider({
     rootEnvText,
     isRootEnvReadable,
     onRootEnvSave,
+    activeEditor,
+    registerActiveEditor,
+    dirtyTabIds,
+    pendingClose,
     consoleLinesState,
     expandedIds,
     selectedIds,
@@ -2146,6 +2247,13 @@ export function PaneScope({
     if (!pane) {
       return null;
     }
+    const requestPaneClose = (tabIds: string[], close: () => void) => {
+      if (paneId !== panes.focusedPaneId) {
+        close();
+        return;
+      }
+      workspace.requestClose(tabIds, close);
+    };
     return {
       ...workspace,
       openTabIds: pane.tabIds,
@@ -2159,22 +2267,30 @@ export function PaneScope({
         updatePanes((current) =>
           openTab(focusPaneIn(current, paneId), paneId, id),
         ),
-      closeTab: (id) => {
-        log.info(`tab: close node_id=${id}`);
-        updatePanes((current) => closePaneTab(current, paneId, id));
-      },
-      closeOtherTabs: (keepId) => {
-        log.info(`tab: close others keep_id=${keepId}`);
-        updatePanes((current) => closeOtherPaneTabs(current, paneId, keepId));
-      },
-      closeAllTabs: () => {
-        log.info(`tab: close all count=${pane.tabIds.length}`);
-        updatePanes((current) => closeAllPaneTabs(current, paneId));
-      },
+      closeTab: (id) =>
+        requestPaneClose([id], () => {
+          log.info(`tab: close node_id=${id}`);
+          updatePanes((current) => closePaneTab(current, paneId, id));
+        }),
+      closeOtherTabs: (keepId) =>
+        requestPaneClose(
+          pane.tabIds.filter((id) => id !== keepId),
+          () => {
+            log.info(`tab: close others keep_id=${keepId}`);
+            updatePanes((current) =>
+              closeOtherPaneTabs(current, paneId, keepId),
+            );
+          },
+        ),
+      closeAllTabs: () =>
+        requestPaneClose(pane.tabIds, () => {
+          log.info(`tab: close all count=${pane.tabIds.length}`);
+          updatePanes((current) => closeAllPaneTabs(current, paneId));
+        }),
       setDatabaseTab: (tab) =>
         updatePanes((current) => setPaneDatabaseTab(current, paneId, tab)),
     };
-  }, [workspace, pane, paneId, nodesById, updatePanes]);
+  }, [workspace, pane, paneId, panes.focusedPaneId, nodesById, updatePanes]);
   const jsonView = useMemo(
     () => paneViews?.jsonView(paneId) ?? null,
     [paneViews, paneId],

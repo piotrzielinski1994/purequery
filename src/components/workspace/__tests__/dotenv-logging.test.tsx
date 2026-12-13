@@ -130,13 +130,9 @@ describe(".env values never reach a log line (AC-014)", () => {
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await user.click(await screen.findByRole("tab", { name: /^env$/i }));
-    const heading = await screen.findByRole("heading", {
-      name: "Workspace .env",
-    });
-    const section = (heading.closest("section") ??
-      heading.parentElement) as HTMLElement;
+    const section = await screen.findByRole("tabpanel", { name: /^env$/i });
     await user.type(within(section).getAllByDisplayValue(SECRET)[0], "-2");
-    await user.click(within(section).getByRole("button", { name: /^save$/i }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     await waitFor(() =>
       expect(workspaceFiles(workspaces)[".env"]).toContain(`${SECRET}-2`),
     );
@@ -150,6 +146,7 @@ describe(".env values never reach a log line (AC-014)", () => {
       inputs(pane).filter((input) => input.value === "")[0],
       `${SECRET}-f`,
     );
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     await waitFor(() =>
       expect(workspaceFiles(workspaces)["billing/.env"]).toBe(`F=${SECRET}-f`),
     );

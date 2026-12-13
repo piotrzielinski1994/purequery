@@ -63,8 +63,9 @@ npm install
 - **DynamoDB** - PartiQL Query tab, browse + simple-key item CRUD, region + keys or the default AWS
   credential chain, `endpoint` override for DynamoDB Local.
 - **`.env` files** - `{{process.env.KEY}}` tokens in connection fields and the SQL/Query editor,
-  read from a root `.env` (Settings) and per-folder `.env` files (folder `Env` tab, nearest folder
-  wins); resolved only at connect, backup and Run. The files hold secrets: gitignore them.
+  read from a root `.env` (Settings > Env) and per-folder `.env` files (folder `Env` tab, nearest
+  folder wins), edited as key/value grids saved with Mod+S; resolved only at connect, backup and Run.
+  The files hold secrets: gitignore them.
 - **Themes** - light/dark/system plus per-mode color overrides of the app + editor tokens.
 - **Keyboard shortcuts** - every action rebindable, scoped (global / tabs / grid / sidebar / editor);
   sparse overrides persist in `keymap.json`.

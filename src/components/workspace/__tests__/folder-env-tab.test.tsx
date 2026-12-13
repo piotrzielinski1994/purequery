@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dbJson,
@@ -54,6 +55,14 @@ function gridInputs(): HTMLInputElement[] {
 
 const empties = () => gridInputs().filter((input) => input.value === "");
 
+const billingTab = () =>
+  within(screen.getAllByRole("tablist", { name: "Open tabs" })[0]).getByRole(
+    "tab",
+    { name: /billing/ },
+  );
+
+const pressSave = () => fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+
 async function openFolderEnv() {
   fireEvent.contextMenu(await findRow("billing"));
   fireEvent.click(menuItem(/^edit \.env$/i));
@@ -68,7 +77,7 @@ beforeEach(() => {
 
 describe("folder Env tab (AC-011)", () => {
   // AC-011, AC-012, TC-023 - behavior (persisted data)
-  it("should open the folder tab from Edit .env, write each grid edit to the folder .env and remove the file when the last key is deleted", async () => {
+  it("should open the folder tab from Edit .env, buffer grid edits until Mod+S writes the folder .env and remove the file when the last key is deleted and saved", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({ files: BASE });
 
@@ -83,20 +92,29 @@ describe("folder Env tab (AC-011)", () => {
     await user.type(empties()[0], "K");
     await user.type(empties()[0], "v");
 
+    expect(empties()).toHaveLength(2);
+    expect(billingTab()).toHaveAttribute("aria-description", "Unsaved changes");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(workspaceFiles(workspaces)).not.toHaveProperty("billing/.env");
+
+    pressSave();
+
     await waitFor(() =>
       expect(workspaceFiles(workspaces)["billing/.env"]).toBe("K=v"),
     );
-    expect(empties()).toHaveLength(2);
+    expect(billingTab()).not.toHaveAttribute("aria-description");
+    expect(toast).toHaveBeenCalledWith("Saved");
     expect(
       linesMatching(
         /^workspace: dotenv save scope=folder folder_id=folder-billing keys=1$/,
         "info",
-      ).length,
-    ).toBeGreaterThan(0);
+      ),
+    ).toHaveLength(1);
 
     await user.click(
       within(envPane()).getByRole("button", { name: "Remove K" }),
     );
+    pressSave();
 
     await waitFor(() =>
       expect(workspaceFiles(workspaces)).not.toHaveProperty("billing/.env"),
@@ -104,7 +122,7 @@ describe("folder Env tab (AC-011)", () => {
   });
 
   // AC-011, TC-024 (edge) - behavior (persisted data)
-  it("should leave an existing folder .env with comments untouched until the first edit and then write KEY=value lines only", async () => {
+  it("should leave an existing folder .env with comments untouched until the first save and then write KEY=value lines only", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: { ...BASE, "billing/.env": "# c\nK=v" },
@@ -119,6 +137,8 @@ describe("folder Env tab (AC-011)", () => {
     const value = within(envPane()).getByDisplayValue("v");
     await user.clear(value);
     await user.type(value, "v2");
+    expect(workspaceFiles(workspaces)["billing/.env"]).toBe("# c\nK=v");
+    pressSave();
 
     await waitFor(() =>
       expect(workspaceFiles(workspaces)["billing/.env"]).toBe("K=v2"),
@@ -162,9 +182,42 @@ describe("folder Env tab (AC-011)", () => {
   });
 });
 
+describe("folder Env tab close confirm (AC-011)", () => {
+  // AC-011 - behavior (close confirm)
+  it("should ask before closing a dirty folder tab, keep it open on Cancel and close it without writing on Discard", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({ files: BASE });
+
+    await openFolderEnv();
+    await user.type(empties()[0], "K");
+
+    await user.click(screen.getByRole("button", { name: "Close billing" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Unsaved changes",
+    });
+    expect(dialog).toHaveTextContent("billing has unsaved changes.");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(billingTab()).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close billing" }));
+    await user.click(
+      within(
+        await screen.findByRole("dialog", { name: "Unsaved changes" }),
+      ).getByRole("button", { name: "Discard" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Close billing" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(workspaceFiles(workspaces)).not.toHaveProperty("billing/.env");
+  });
+});
+
 describe("folder Env tab over a stray .env (AC-012)", () => {
   // AC-012 (edge) - behavior (persisted data)
-  it("should show the keys of a .env in a directory without folder.json and keep them on the first edit", async () => {
+  it("should show the keys of a .env in a directory without folder.json and keep them on the first save", async () => {
     const user = userEvent.setup();
     const { workspaces } = renderWorkspace({
       files: {
@@ -186,6 +239,7 @@ describe("folder Env tab over a stray .env (AC-012)", () => {
 
     await user.type(empties()[0], "K");
     await user.type(empties()[0], "v");
+    pressSave();
 
     await waitFor(() =>
       expect(workspaceFiles(workspaces)["loose/.env"]).toBe("L=l\nK=v"),

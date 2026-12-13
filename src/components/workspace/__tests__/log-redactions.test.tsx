@@ -62,14 +62,11 @@ describe("log redactions follow the .env state (AC-014)", () => {
     await screen.findByRole("tree", { name: /navigator/i });
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     await user.click(await screen.findByRole("tab", { name: /^env$/i }));
-    const heading = await screen.findByRole("heading", {
-      name: "Workspace .env",
-    });
-    const section = heading.closest("section") as HTMLElement;
+    const section = await screen.findByRole("tabpanel", { name: /^env$/i });
     const value = within(section).getByDisplayValue("root-value");
     await user.clear(value);
     await user.type(value, "changed-value");
-    await user.click(within(section).getByRole("button", { name: /^save$/i }));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
 
     await waitFor(() =>
       expect(workspaceFiles(workspaces)[".env"]).toBe("R=changed-value"),

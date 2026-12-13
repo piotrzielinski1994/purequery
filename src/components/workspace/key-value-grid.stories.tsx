@@ -17,7 +17,7 @@ type Story = StoryObj<typeof meta>;
 export const EnvKeys: Story = {
   args: {
     keyLabel: "key",
-    initialRows: [
+    rows: [
       { name: "DB_HOST", value: "localhost" },
       { name: "DB_PASSWORD", value: "secret" },
     ],
@@ -25,5 +25,5 @@ export const EnvKeys: Story = {
 };
 
 export const Empty: Story = {
-  args: { keyLabel: "name", initialRows: [] },
+  args: { keyLabel: "name", rows: [] },
 };

@@ -143,6 +143,7 @@ export function ContentHeader() {
     closeOtherTabs,
     closeAllTabs,
     addDatabase,
+    dirtyTabIds,
   } = useWorkspace();
   const hasMultipleTabs = openTabIds.length > 1;
   const isDimmed = useIsPaneDimmed();
@@ -192,6 +193,7 @@ export function ContentHeader() {
           return null;
         }
         const name = node?.name ?? "Settings";
+        const isDirty = dirtyTabIds.has(id);
         return (
           <ContextMenu
             key={id}
@@ -200,6 +202,7 @@ export function ContentHeader() {
             <ContextMenuTrigger asChild>
               <Tab
                 isActive={id === activeTabId}
+                ariaDescription={isDirty ? "Unsaved changes" : undefined}
                 className={
                   isDimmed && id === activeTabId
                     ? "shadow-[inset_0_-1px_0_0_var(--border)]"
@@ -231,6 +234,12 @@ export function ContentHeader() {
                   <Folder aria-hidden="true" className="size-3.5 shrink-0" />
                 ) : (
                   <Table aria-hidden="true" className="size-3.5 shrink-0" />
+                )}
+                {isDirty && (
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full bg-foreground"
+                  />
                 )}
                 {name}
               </Tab>

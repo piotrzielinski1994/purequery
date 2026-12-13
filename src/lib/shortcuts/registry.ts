@@ -26,6 +26,7 @@ export type ShortcutActionId =
   | "nav-forward"
   | "close-tab"
   | "close-other-tabs"
+  | "save-active-editor"
   | PaneActionId
   | "toggle-record-view"
   | "toggle-json-view"
@@ -226,6 +227,13 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     name: "Close other tabs",
     description: "Close every open tab except the active one.",
     defaultHotkey: "Mod+Alt+W",
+    scope: "tab",
+  },
+  {
+    id: "save-active-editor",
+    name: "Save",
+    description: "Save the active .env editor.",
+    defaultHotkey: "Mod+S",
     scope: "tab",
   },
   ...PANE_SHORTCUT_ACTIONS,

@@ -13,6 +13,7 @@ import {
 } from "@pziel/pureui";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
+import { CloseConfirmDialog } from "@/components/workspace/close-confirm-dialog";
 import { CommandPalette } from "@/components/workspace/command-palette";
 import { Main } from "@/components/workspace/main";
 import { NewFolderDialog } from "@/components/workspace/new-folder-dialog";
@@ -74,6 +75,7 @@ export function WorkspaceLayout({
     closeOtherTabs,
     goBack,
     goForward,
+    saveActive,
   } = useWorkspace();
   const { isSidebarVisible, toggleSidebar, toggleConsole } = useChrome();
   const { isQuickOpenOpen, openQuickOpen, closeQuickOpen } = useQuickOpen();
@@ -231,6 +233,7 @@ export function WorkspaceLayout({
           closeOtherTabs(activeTabId);
         }
       },
+      "save-active-editor": saveActive,
       ...Object.fromEntries(
         PANE_ACTION_IDS.map((id) => [id, () => runPane(id)] as const),
       ),
@@ -267,6 +270,7 @@ export function WorkspaceLayout({
     closeOtherTabs,
     goBack,
     goForward,
+    saveActive,
     openQuickOpen,
     openPalette,
     openSettings,
@@ -329,6 +333,7 @@ export function WorkspaceLayout({
         open={isFolderDialogOpen}
         onOpenChange={setIsFolderDialogOpen}
       />
+      <CloseConfirmDialog />
     </>
   );
 }

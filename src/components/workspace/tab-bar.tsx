@@ -58,6 +58,7 @@ type TabProps = {
   isActive: boolean;
   onSelect: () => void;
   ariaLabel?: string;
+  ariaDescription?: string;
   children: ReactNode;
   trailing?: ReactNode;
   labelClassName?: string;
@@ -71,6 +72,7 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     isActive,
     onSelect,
     ariaLabel,
+    ariaDescription,
     children,
     trailing,
     labelClassName,
@@ -99,6 +101,7 @@ export const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         role="tab"
         aria-selected={isActive}
         aria-label={ariaLabel}
+        aria-description={ariaDescription}
         onClick={onSelect}
         className={cn(
           "flex h-full items-center gap-1.5 truncate px-3 text-sm",
