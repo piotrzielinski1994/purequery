@@ -6,6 +6,7 @@ import {
   serialize,
 } from "@/lib/workspace/disk-format";
 import { effectiveEnv } from "@/lib/workspace/dotenv";
+import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 import type { TreeNode } from "@/lib/workspace/model";
 import { planReconcile } from "@/lib/workspace/reconcile";
 
@@ -184,5 +185,32 @@ describe("folder .env follows its folder (AC-012)", () => {
 
     expect(plan.remove).toContain("f/.env");
     expectUnmanagedKept(plan);
+  });
+});
+
+describe("stray .env beside databases (AC-012)", () => {
+  // AC-001, AC-012 (edge) - behavior (persisted data)
+  it("should keep a .env in a directory without folder.json unchanged and unloaded through two tree writes", async () => {
+    const workspaces: Record<string, FileMap> = {
+      "/ws": {
+        [MANIFEST]: MANIFEST_TEXT,
+        ".env": "R=r",
+        "loose/.env": "# keep\nL=l",
+        "loose/x.db.json": db("db-loose", "loose_db"),
+      },
+    };
+    const fs = createInMemoryWorkspaceFs(workspaces);
+    const read = await fs.readWorkspace("/ws");
+    if (!read.ok) {
+      throw new Error(read.error);
+    }
+    const tree = load(read.files);
+
+    await fs.writeWorkspace("/ws", serialize(tree, "W"));
+    await fs.writeWorkspace("/ws", serialize(tree, "W"));
+
+    expect(workspaces["/ws"]["loose/.env"]).toBe("# keep\nL=l");
+    expect(workspaces["/ws"]).toHaveProperty("loose/folder.json");
+    expect(values(effectiveEnv(tree, "R=r", "db-loose"))).toEqual({ R: "r" });
   });
 });

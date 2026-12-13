@@ -263,6 +263,7 @@ export type FolderNode = {
   name: string;
   children: TreeNode[];
   dotenv?: string;
+  strayDotenv?: string;
 };
 
 export type TreeNode = FolderNode | DatabaseNode | TableNode;

@@ -20,7 +20,9 @@ export function FolderCard() {
       <ScrollArea className="min-h-0 flex-1">
         <KeyValueGrid
           key={activeNode.id}
-          initialRows={dotenvRows(activeNode.dotenv ?? "")}
+          initialRows={dotenvRows(
+            activeNode.dotenv ?? activeNode.strayDotenv ?? "",
+          )}
           keyLabel="key"
           onChange={(rows) => setFolderEnv(activeNode.id, rows)}
         />

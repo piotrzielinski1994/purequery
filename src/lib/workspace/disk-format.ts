@@ -42,8 +42,9 @@ function serializeInto(
         null,
         2,
       );
-      if (node.dotenv) {
-        files[`${dir}/.env`] = node.dotenv;
+      const dotenv = node.dotenv ?? node.strayDotenv;
+      if (dotenv) {
+        files[`${dir}/.env`] = dotenv;
       }
       serializeInto(files, node.children, `${dir}/`);
       return;
@@ -140,13 +141,14 @@ function buildLevel(
       parsed && typeof parsed.name === "string" ? parsed.name : segment;
     const order =
       parsed && typeof parsed.order === "number" ? parsed.order : undefined;
-    const dotenv = raw === undefined ? undefined : files[`${dir}/.env`];
+    const envText = files[`${dir}/.env`];
+    const envField = raw === undefined ? "strayDotenv" : "dotenv";
     const folder: FolderNode = {
       kind: "folder",
       id,
       name,
       children: buildLevel(files, `${dir}/`, skipped),
-      ...(dotenv === undefined ? {} : { dotenv }),
+      ...(envText === undefined ? {} : { [envField]: envText }),
     };
     return [{ order, node: folder }];
   });

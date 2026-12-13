@@ -707,7 +707,7 @@ function setFolderDotenv(
         children: setFolderDotenv(node.children, folderId, dotenv),
       };
     }
-    const { dotenv: _previous, ...rest } = node;
+    const { dotenv: _previous, strayDotenv: _stray, ...rest } = node;
     return dotenv === "" ? rest : { ...rest, dotenv };
   });
 }

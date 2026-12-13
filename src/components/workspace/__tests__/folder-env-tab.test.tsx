@@ -161,3 +161,34 @@ describe("folder Env tab (AC-011)", () => {
     );
   });
 });
+
+describe("folder Env tab over a stray .env (AC-012)", () => {
+  // AC-012 (edge) - behavior (persisted data)
+  it("should show the keys of a .env in a directory without folder.json and keep them on the first edit", async () => {
+    const user = userEvent.setup();
+    const { workspaces } = renderWorkspace({
+      files: {
+        "loose/.env": "L=l",
+        "loose/x.db.json": dbJson({ id: "db-loose", name: "loose_db" }),
+      },
+    });
+
+    fireEvent.contextMenu(await findRow("loose"));
+    fireEvent.click(menuItem(/^edit \.env$/i));
+    await screen.findByRole("tab", { name: "Env" });
+
+    expect(gridInputs().map((input) => input.value)).toEqual([
+      "L",
+      "l",
+      "",
+      "",
+    ]);
+
+    await user.type(empties()[0], "K");
+    await user.type(empties()[0], "v");
+
+    await waitFor(() =>
+      expect(workspaceFiles(workspaces)["loose/.env"]).toBe("L=l\nK=v"),
+    );
+  });
+});
