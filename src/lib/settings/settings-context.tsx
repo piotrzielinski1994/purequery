@@ -11,6 +11,7 @@ import { log } from "@/lib/logging/log";
 import {
   DEFAULT_SETTINGS,
   type Settings,
+  type SettingsSection,
   type SettingsStore,
   type ThemeColors,
   type ThemeMode,
@@ -51,6 +52,7 @@ type SettingsContextValue = {
   resetShortcut: (id: ShortcutActionId) => void;
   saveWindowFullscreen: (fullscreen: boolean) => void;
   saveRowLimit: (rowLimit: number) => void;
+  saveSettingsSection: (section: SettingsSection) => void;
   // Persist the user-picked workspace folder path. Excluded from the saveChrome slice (like theme/
   // shortcuts) so a chrome toggle never wipes it - saveChrome merges it from current settings.
   saveWorkspacePath: (path: string) => void;
@@ -240,6 +242,14 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
     [update],
   );
 
+  const saveSettingsSection = useCallback(
+    (section: SettingsSection) => {
+      log.info(`settings: section value=${section}`);
+      update((base) => ({ ...base, settingsSection: section }));
+    },
+    [update],
+  );
+
   const saveWorkspacePath = useCallback(
     (path: string) => update((base) => ({ ...base, workspacePath: path })),
     [update],
@@ -261,6 +271,7 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
             resetShortcut,
             saveWindowFullscreen,
             saveRowLimit,
+            saveSettingsSection,
             saveWorkspacePath,
           },
     [
@@ -275,6 +286,7 @@ export function SettingsProvider({ store, children }: SettingsProviderProps) {
       resetShortcut,
       saveWindowFullscreen,
       saveRowLimit,
+      saveSettingsSection,
       saveWorkspacePath,
     ],
   );

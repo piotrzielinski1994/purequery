@@ -61,6 +61,7 @@ describe("log redactions follow the .env state (AC-014)", () => {
 
     await screen.findByRole("tree", { name: /navigator/i });
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await user.click(await screen.findByRole("tab", { name: /^env$/i }));
     const heading = await screen.findByRole("heading", {
       name: "Workspace .env",
     });

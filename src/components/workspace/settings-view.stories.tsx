@@ -15,6 +15,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const EnvSectionOpen: Story = {
+  parameters: { settings: { settingsSection: "env" } },
+};
+
 export const CustomizedShortcuts: Story = {
   parameters: {
     settings: {

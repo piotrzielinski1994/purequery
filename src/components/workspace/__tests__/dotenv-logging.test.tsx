@@ -129,6 +129,7 @@ describe(".env values never reach a log line (AC-014)", () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalled());
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await user.click(await screen.findByRole("tab", { name: /^env$/i }));
     const heading = await screen.findByRole("heading", {
       name: "Workspace .env",
     });

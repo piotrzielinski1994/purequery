@@ -1,9 +1,26 @@
-import { ShortcutsSection, UpdatesSection, useUpdater } from "@pziel/pureui";
+import {
+  ScrollArea,
+  ShortcutsSection,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  UpdatesSection,
+  useUpdater,
+} from "@pziel/pureui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EnvSection } from "@/components/settings/env-section";
 import { RowLimitSection } from "@/components/settings/row-limit-section";
 import { ThemeSection } from "@/components/settings/theme-section";
+import {
+  PANE_TABS_LIST,
+  PANE_TABS_TRIGGER,
+} from "@/components/workspace/pane-tabs";
+import {
+  SETTINGS_SECTIONS,
+  type SettingsSection,
+} from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
 import { SHORTCUT_ACTIONS, type ShortcutScope } from "@/lib/shortcuts/registry";
 import { findConflict, resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -62,23 +79,79 @@ function ShortcutSettings() {
   );
 }
 
+const SECTION_BODY = "max-w-3xl p-6";
+
 export function SettingsView() {
+  const { settings, saveSettingsSection } = useSettings();
   const { controller, getVersion } = useUpdater();
   const [sink] = useState(createSonnerUpdateToastSink);
+  const stored = settings.settingsSection;
+  const section: SettingsSection =
+    stored && SETTINGS_SECTIONS.includes(stored) ? stored : "theme";
 
   return (
-    <div className="flex h-full flex-col gap-6 overflow-auto p-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <ThemeSection />
-      <RowLimitSection />
-      <EnvSection />
-      <ShortcutSettings />
-      <UpdatesSection
-        controller={controller}
-        getVersion={getVersion}
-        sink={sink}
-        notify={{ info: toast, error: toast.error }}
-      />
-    </div>
+    <Tabs
+      value={section}
+      onValueChange={(next) => saveSettingsSection(next as SettingsSection)}
+      className="flex h-full flex-col gap-0"
+    >
+      <div className="flex h-10.25 items-stretch overflow-x-auto border-b bg-muted/30">
+        <TabsList aria-label="Settings sections" className={PANE_TABS_LIST}>
+          <TabsTrigger value="theme" className={PANE_TABS_TRIGGER}>
+            Theme
+          </TabsTrigger>
+          <TabsTrigger value="row-limit" className={PANE_TABS_TRIGGER}>
+            Row limit
+          </TabsTrigger>
+          <TabsTrigger value="env" className={PANE_TABS_TRIGGER}>
+            Env
+          </TabsTrigger>
+          <TabsTrigger value="shortcuts" className={PANE_TABS_TRIGGER}>
+            Shortcuts
+          </TabsTrigger>
+          <TabsTrigger value="updates" className={PANE_TABS_TRIGGER}>
+            Updates
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="theme" className="min-h-0 flex-1">
+        <ScrollArea className="h-full">
+          <div className={SECTION_BODY}>
+            <ThemeSection />
+          </div>
+        </ScrollArea>
+      </TabsContent>
+      <TabsContent value="row-limit" className="min-h-0 flex-1">
+        <ScrollArea className="h-full">
+          <div className={SECTION_BODY}>
+            <RowLimitSection />
+          </div>
+        </ScrollArea>
+      </TabsContent>
+      <TabsContent value="env" className="min-h-0 flex-1">
+        <ScrollArea className="h-full">
+          <EnvSection />
+        </ScrollArea>
+      </TabsContent>
+      <TabsContent value="shortcuts" className="min-h-0 flex-1">
+        <ScrollArea className="h-full">
+          <div className={SECTION_BODY}>
+            <ShortcutSettings />
+          </div>
+        </ScrollArea>
+      </TabsContent>
+      <TabsContent value="updates" className="min-h-0 flex-1">
+        <ScrollArea className="h-full">
+          <div className={SECTION_BODY}>
+            <UpdatesSection
+              controller={controller}
+              getVersion={getVersion}
+              sink={sink}
+              notify={{ info: toast, error: toast.error }}
+            />
+          </div>
+        </ScrollArea>
+      </TabsContent>
+    </Tabs>
   );
 }

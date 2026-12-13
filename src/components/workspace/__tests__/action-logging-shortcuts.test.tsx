@@ -1,3 +1,4 @@
+mise WARN /mnt/c/Users/37813/projects/private/purestack/purequery/mise.toml is not trusted, run `mise trust` to enable it
 import {
   fireEvent,
   render,
@@ -308,7 +309,7 @@ const CASES: Case[] = [
     line: /^tab: open settings\b/,
     effect: () =>
       expect(
-        screen.getByRole("heading", { name: "Settings" }),
+        screen.getByRole("tablist", { name: "Settings sections" }),
       ).toBeInTheDocument(),
   },
   {

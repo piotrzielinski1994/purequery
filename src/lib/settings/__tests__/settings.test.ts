@@ -6,6 +6,22 @@ import {
   type Settings,
 } from "@/lib/settings/settings";
 
+describe("mergeSettings settingsSection", () => {
+  it("should keep a valid section if the stored value is known", () => {
+    expect(
+      mergeSettings(DEFAULT_SETTINGS, { settingsSection: "row-limit" })
+        .settingsSection,
+    ).toBe("row-limit");
+  });
+
+  it("should drop the section if the stored value is unknown", () => {
+    expect(
+      mergeSettings(DEFAULT_SETTINGS, { settingsSection: "bogus" })
+        .settingsSection,
+    ).toBeUndefined();
+  });
+});
+
 describe("DEFAULT_SETTINGS", () => {
   // AC-001 - behavior
   it("should expose the documented default shape", () => {

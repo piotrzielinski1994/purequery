@@ -34,7 +34,7 @@ const DB = dbJson({ id: "db-orders", name: "orders" });
 async function openSettings() {
   await screen.findByRole("tree", { name: /navigator/i });
   fireEvent.keyDown(window, { key: ",", ctrlKey: true });
-  await screen.findByRole("heading", { name: /^theme$/i });
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /^env$/i }));
 }
 
 async function envSection(): Promise<HTMLElement> {

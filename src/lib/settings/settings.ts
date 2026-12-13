@@ -95,7 +95,24 @@ export type Settings = {
   rowLimit: number;
   theme: ThemeSettings;
   shortcuts: ShortcutOverrides;
+  // Which Settings section is shown (device-local UI state). Absent -> "theme".
+  settingsSection?: SettingsSection;
 };
+
+export type SettingsSection =
+  | "theme"
+  | "row-limit"
+  | "env"
+  | "shortcuts"
+  | "updates";
+
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  "theme",
+  "row-limit",
+  "env",
+  "shortcuts",
+  "updates",
+];
 
 export type SettingsStore = GenericSettingsStore<Settings>;
 
@@ -339,5 +356,10 @@ export function mergeSettings(defaults: Settings, partial: unknown): Settings {
         : defaults.rowLimit,
     theme: mergeTheme(defaults.theme, partial.theme),
     shortcuts: mergeShortcuts(partial.shortcuts),
+    ...(SETTINGS_SECTIONS.includes(partial.settingsSection as SettingsSection)
+      ? { settingsSection: partial.settingsSection as SettingsSection }
+      : defaults.settingsSection !== undefined
+        ? { settingsSection: defaults.settingsSection }
+        : {}),
   };
 }

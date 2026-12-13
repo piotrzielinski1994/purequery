@@ -317,6 +317,7 @@ describe("open connection vs .env edits (AC-013)", () => {
     await screen.findByRole("img", { name: "orders connected" });
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    await user.click(await screen.findByRole("tab", { name: /^env$/i }));
     const heading = await screen.findByRole("heading", {
       name: "Workspace .env",
     });
