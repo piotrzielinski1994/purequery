@@ -4,7 +4,11 @@ import {
   type FileMap,
   MANIFEST,
 } from "@/lib/workspace/disk-format";
-import { effectiveEnv, parseDotenv } from "@/lib/workspace/dotenv";
+import {
+  effectiveEnv,
+  parseDotenv,
+  serializeDotenv,
+} from "@/lib/workspace/dotenv";
 import type { TreeNode } from "@/lib/workspace/model";
 
 function db(id: string, name: string): string {
@@ -84,5 +88,28 @@ describe("effectiveEnv (AC-002)", () => {
       K: "r",
       R: "r",
     });
+  });
+});
+
+describe("serializeDotenv (AC-010, AC-011)", () => {
+  // AC-010, AC-011 (edge) - behavior
+  it("should round-trip values with outer whitespace or surrounding quotes and keep plain values unquoted", () => {
+    const rows = [
+      { name: "PLAIN", value: "a b=c#d" },
+      { name: "PAD", value: "  spaced  " },
+      { name: "DQ", value: '"double"' },
+      { name: "SQ", value: "'single'" },
+      { name: "MIX", value: " 'x\" " },
+      { name: "HALF", value: '"open' },
+      { name: "EMPTY", value: "" },
+    ];
+
+    const text = serializeDotenv(rows);
+
+    expect(text.split("\n")[0]).toBe("PLAIN=a b=c#d");
+    expect(text.split("\n")[6]).toBe("EMPTY=");
+    expect(Object.fromEntries(parseDotenv(text))).toEqual(
+      Object.fromEntries(rows.map((row) => [row.name, row.value])),
+    );
   });
 });

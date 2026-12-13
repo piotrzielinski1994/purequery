@@ -33,7 +33,12 @@ export function dotenvRows(text: string): Variable[] {
 export function serializeDotenv(rows: Variable[]): string {
   return rows
     .filter((row) => row.name.trim().length > 0)
-    .map((row) => `${row.name.trim()}=${row.value}`)
+    .map((row) => {
+      const isAmbiguous =
+        row.value !== row.value.trim() || QUOTED.test(row.value);
+      const value = isAmbiguous ? `"${row.value}"` : row.value;
+      return `${row.name.trim()}=${value}`;
+    })
     .join("\n");
 }
 
