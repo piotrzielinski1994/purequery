@@ -1687,6 +1687,7 @@ export function WorkspaceProvider({
         );
         const dotenv = setDotenvValue(folder.dotenv ?? "", target.key, value);
         setTree((current) => setFolderDotenv(current, folder.id, dotenv));
+        toast("Saved");
       },
       revealTokenSource: (target) => {
         if (target.folderId === null) {

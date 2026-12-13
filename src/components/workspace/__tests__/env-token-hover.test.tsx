@@ -121,6 +121,7 @@ describe(".env tokens in the folder Env grid", () => {
         BILLING_ENV.replace("K=v1", "K=v2"),
       ),
     );
+    expect(toast).toHaveBeenCalledWith("Saved");
     expect(
       linesMatching(
         /^workspace: dotenv set scope=folder folder_id=folder-billing$/,
