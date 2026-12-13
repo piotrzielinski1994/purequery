@@ -40,6 +40,16 @@ npm install
 | `npm run storybook` | Run Storybook for the app's components on port 6006. |
 | `npm run build-storybook` | Build the static Storybook into `storybook-static/`. |
 
+## Installing
+
+- **macOS (Homebrew):** `brew install --cask piotrzielinski1994/tap/purequery`
+- **Windows (winget):** `winget install pzielinski.purequery`
+- **Any OS (manual):** download the installer for your platform from the [latest Release](https://github.com/piotrzielinski1994/purequery/releases/latest).
+
+Both package manifests are updated automatically on every published Release: the Homebrew cask via
+[`publish-cask.yml`](.github/workflows/publish-cask.yml) and the winget manifest via
+[`publish-winget.yml`](.github/workflows/publish-winget.yml).
+
 ## Features
 
 - **Workspace** - a sidebar tree of databases/folders loaded from a user-picked workspace folder
