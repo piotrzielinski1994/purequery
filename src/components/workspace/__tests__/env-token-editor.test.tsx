@@ -9,7 +9,11 @@ import {
 } from "@/components/workspace/__tests__/dotenv-harness";
 import { envTooltipDom } from "@/components/workspace/sql-editor";
 import { __resetInFlightConnects } from "@/components/workspace/use-connection";
-import { deserialize, type FileMap, MANIFEST } from "@/lib/workspace/disk-format";
+import {
+  deserialize,
+  type FileMap,
+  MANIFEST,
+} from "@/lib/workspace/disk-format";
 import { effectiveEnv } from "@/lib/workspace/dotenv";
 
 vi.mock("@/lib/tauri", async () =>

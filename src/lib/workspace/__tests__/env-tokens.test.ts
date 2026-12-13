@@ -118,12 +118,15 @@ describe("resolveConnection fields (AC-003)", () => {
         endpoint: "http://localhost:8000",
       }),
     ],
-  ])("should replace every env token in each connection field if the %s config holds tokens", (_engine, input, expected) => {
-    expect(resolveConnection(input, ENV)).toEqual({
-      ok: true,
-      config: expected,
-    });
-  });
+  ])(
+    "should replace every env token in each connection field if the %s config holds tokens",
+    (_engine, input, expected) => {
+      expect(resolveConnection(input, ENV)).toEqual({
+        ok: true,
+        config: expected,
+      });
+    },
+  );
 
   // AC-002, AC-004, TC-004 - behavior
   it("should resolve a token to the empty string and not block if the .env defines the key as KEY=", () => {
@@ -180,11 +183,14 @@ describe("resolveConnection port (AC-005)", () => {
   it.each([
     ["5433", 5433],
     ["65535", 65535],
-  ])("should send the port as the number %s if the token resolves inside 1..65535", (value, port) => {
-    expect(resolveConnection(portConfig, envOf(`PORT=${value}`))).toMatchObject(
-      { ok: true, config: { port } },
-    );
-  });
+  ])(
+    "should send the port as the number %s if the token resolves inside 1..65535",
+    (value, port) => {
+      expect(
+        resolveConnection(portConfig, envOf(`PORT=${value}`)),
+      ).toMatchObject({ ok: true, config: { port } });
+    },
+  );
 
   // AC-005, TC-011 (boundary) - behavior
   it.each(["0", "65536", "54x", ""])(

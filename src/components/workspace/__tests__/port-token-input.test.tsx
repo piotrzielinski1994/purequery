@@ -42,7 +42,10 @@ function renderSettings(activeTabId: string) {
   );
 }
 
-async function pickEngine(user: ReturnType<typeof userEvent.setup>, name: string) {
+async function pickEngine(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
   await user.click(screen.getByRole("combobox", { name: /type/i }));
   await user.click(await screen.findByRole("option", { name }));
 }

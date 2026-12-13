@@ -75,10 +75,9 @@ describe("folder Env tab (AC-011)", () => {
     await openFolderEnv();
 
     const openTabs = screen.getAllByRole("tablist", { name: "Open tabs" })[0];
-    expect(within(openTabs).getByRole("tab", { name: /billing/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      within(openTabs).getByRole("tab", { name: /billing/ }),
+    ).toHaveAttribute("aria-selected", "true");
     expect(empties()).toHaveLength(2);
 
     await user.type(empties()[0], "K");
@@ -95,7 +94,9 @@ describe("folder Env tab (AC-011)", () => {
       ).length,
     ).toBeGreaterThan(0);
 
-    await user.click(within(envPane()).getByRole("button", { name: "Remove K" }));
+    await user.click(
+      within(envPane()).getByRole("button", { name: "Remove K" }),
+    );
 
     await waitFor(() =>
       expect(workspaceFiles(workspaces)).not.toHaveProperty("billing/.env"),
@@ -154,7 +155,9 @@ describe("folder Env tab (AC-011)", () => {
     );
 
     await waitFor(() =>
-      expect(screen.queryByRole("tab", { name: "Env" })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("tab", { name: "Env" }),
+      ).not.toBeInTheDocument(),
     );
   });
 });

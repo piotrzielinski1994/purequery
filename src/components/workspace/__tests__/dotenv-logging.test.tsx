@@ -150,14 +150,12 @@ describe(".env values never reach a log line (AC-014)", () => {
       `${SECRET}-f`,
     );
     await waitFor(() =>
-      expect(workspaceFiles(workspaces)["billing/.env"]).toBe(
-        `F=${SECRET}-f`,
-      ),
+      expect(workspaceFiles(workspaces)["billing/.env"]).toBe(`F=${SECRET}-f`),
     );
 
     expect(logLines().length).toBeGreaterThan(0);
-    expect(
-      logLines().filter((line) => line.message.includes(SECRET)),
-    ).toEqual([]);
+    expect(logLines().filter((line) => line.message.includes(SECRET))).toEqual(
+      [],
+    );
   }, 30000);
 });

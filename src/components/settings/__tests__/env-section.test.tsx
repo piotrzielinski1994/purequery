@@ -84,9 +84,7 @@ describe("Settings Workspace .env grid (AC-010)", () => {
     expect(saveButton(section)).toBeEnabled();
     await user.click(saveButton(section));
 
-    await waitFor(() =>
-      expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"),
-    );
+    await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=2"));
     await waitFor(() => expect(saveButton(section)).toBeDisabled());
     expect(
       linesMatching(/^workspace: dotenv save scope=root keys=1$/, "info"),
@@ -148,8 +146,6 @@ describe("Settings Workspace .env grid (AC-010)", () => {
     await user.type(materializedValue, "v");
     await user.click(saveButton(section));
 
-    await waitFor(() =>
-      expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"),
-    );
+    await waitFor(() => expect(workspaceFiles(workspaces)[".env"]).toBe("K=v"));
   });
 });

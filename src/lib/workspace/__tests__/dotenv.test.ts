@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deserialize, type FileMap, MANIFEST } from "@/lib/workspace/disk-format";
+import {
+  deserialize,
+  type FileMap,
+  MANIFEST,
+} from "@/lib/workspace/disk-format";
 import { effectiveEnv, parseDotenv } from "@/lib/workspace/dotenv";
 import type { TreeNode } from "@/lib/workspace/model";
 
@@ -37,8 +41,7 @@ function values(env: ReturnType<typeof effectiveEnv>): Record<string, string> {
 describe("parseDotenv (AC-001)", () => {
   // AC-001, TC-001 - behavior
   it("should keep KEY=value pairs by the dotenv rules if the text holds comments, blanks, quotes, a bare line and a repeated key", () => {
-    const text =
-      "# c\n\nA=1\nB = two \nC=\"q v\"\nD='x'\nE=a=b#c\nnoeq\nA=3";
+    const text = "# c\n\nA=1\nB = two \nC=\"q v\"\nD='x'\nE=a=b#c\nnoeq\nA=3";
 
     expect(Object.fromEntries(parseDotenv(text))).toEqual({
       A: "3",

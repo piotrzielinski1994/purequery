@@ -43,7 +43,10 @@ describe("describeMissing (AC-008)", () => {
     [["a"], ["K"], "Undefined variable(s): a; Undefined .env key(s): K"],
     [[], ["K", "L"], "Undefined .env key(s): K, L"],
     [["a", "b"], [], "Undefined variable(s): a, b"],
-  ])("should join only the non-empty parts if variables %j and .env keys %j are missing", (missingVars, missingEnv, text) => {
-    expect(describeMissing(missingVars, missingEnv)).toBe(text);
-  });
+  ])(
+    "should join only the non-empty parts if variables %j and .env keys %j are missing",
+    (missingVars, missingEnv, text) => {
+      expect(describeMissing(missingVars, missingEnv)).toBe(text);
+    },
+  );
 });

@@ -11,7 +11,11 @@ import {
   workspaceFiles,
 } from "@/components/workspace/__tests__/dotenv-harness";
 import { __resetInFlightConnects } from "@/components/workspace/use-connection";
-import { backupDatabase, connectDatabase, estimateBackupRows } from "@/lib/tauri";
+import {
+  backupDatabase,
+  connectDatabase,
+  estimateBackupRows,
+} from "@/lib/tauri";
 import type { FileMap } from "@/lib/workspace/disk-format";
 import { clearLogLines, linesMatching } from "@/test/log-capture";
 
@@ -323,7 +327,9 @@ describe("open connection vs .env edits (AC-013)", () => {
     await user.type(value, "N3W");
     await user.click(within(section).getByRole("button", { name: /^save$/i }));
     await waitFor(() =>
-      expect(within(section).getByRole("button", { name: /^save$/i })).toBeDisabled(),
+      expect(
+        within(section).getByRole("button", { name: /^save$/i }),
+      ).toBeDisabled(),
     );
 
     expect(mockConnect).toHaveBeenCalledTimes(1);
