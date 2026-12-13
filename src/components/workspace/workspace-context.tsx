@@ -28,6 +28,7 @@ import type { GroupImperativeHandle } from "react-resizable-panels";
 import { toast } from "sonner";
 import { log, logError } from "@/lib/logging/log";
 import { createNoopLogStream, type LogStream } from "@/lib/logging/log-stream";
+import { setLogRedactions } from "@/lib/logging/redact";
 import type {
   PanelGroupKey,
   PanelLayout,
@@ -36,6 +37,7 @@ import type {
 import {
   type EnvMap,
   effectiveEnv,
+  envValues,
   parseDotenv,
   serializeDotenv,
 } from "@/lib/workspace/dotenv";
@@ -1005,6 +1007,13 @@ export function WorkspaceProvider({
     onRootEnvSave ? (initialRootEnvText ?? "") : null,
   );
   const nodesById = useMemo(() => indexNodes(tree), [tree]);
+  const redactionKey = useMemo(
+    () => envValues(tree, rootEnvText ?? "").join("\n"),
+    [tree, rootEnvText],
+  );
+  useEffect(() => {
+    setLogRedactions(redactionKey.split("\n"));
+  }, [redactionKey]);
   const databaseIdByTableId = useMemo(() => indexTableParents(tree), [tree]);
 
   const [connectionStatus, setConnectionStatusMap] = useState<

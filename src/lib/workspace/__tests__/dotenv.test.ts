@@ -6,6 +6,7 @@ import {
 } from "@/lib/workspace/disk-format";
 import {
   effectiveEnv,
+  envValues,
   parseDotenv,
   serializeDotenv,
 } from "@/lib/workspace/dotenv";
@@ -111,5 +112,28 @@ describe("serializeDotenv (AC-010, AC-011)", () => {
     expect(Object.fromEntries(parseDotenv(text))).toEqual(
       Object.fromEntries(rows.map((row) => [row.name, row.value])),
     );
+  });
+});
+
+describe("envValues (AC-014)", () => {
+  // AC-014 - behavior
+  it("should list the values of the root .env and of every folder .env at any depth", () => {
+    const result = deserialize({
+      [MANIFEST]: JSON.stringify({ schemaVersion: 1, name: "W" }),
+      "f/folder.json": JSON.stringify({ id: "f", name: "f", order: 0 }),
+      "f/.env": "F=folder-value",
+      "f/g/folder.json": JSON.stringify({ id: "g", name: "g", order: 0 }),
+      "f/g/.env": "# c\nG=deep-value\nE=",
+    });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+
+    expect(envValues(result.tree, "R=root-value")).toEqual([
+      "root-value",
+      "folder-value",
+      "deep-value",
+      "",
+    ]);
   });
 });

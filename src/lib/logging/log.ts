@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { hasTauriHost, redact } from "@/lib/logging/redact";
 
 export type AppLogLevel = "trace" | "debug" | "info" | "warn" | "error";
 
@@ -11,17 +12,16 @@ const CONSOLE_METHOD: Record<AppLogLevel, "debug" | "info" | "warn" | "error"> =
     error: "error",
   };
 
-function hasTauriHost(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
 export function writeLog(level: AppLogLevel, message: string): void {
+  const masked = redact(message);
   if (!hasTauriHost()) {
-    console[CONSOLE_METHOD[level]](message);
+    console[CONSOLE_METHOD[level]](masked);
     return;
   }
   try {
-    Promise.resolve(invoke("log_message", { level, message })).catch(() => {});
+    Promise.resolve(invoke("log_message", { level, message: masked })).catch(
+      () => {},
+    );
   } catch {
     return;
   }

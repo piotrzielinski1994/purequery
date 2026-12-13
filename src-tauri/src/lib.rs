@@ -6,6 +6,7 @@ mod logging;
 mod loopback;
 mod mongo;
 mod mssql;
+mod redact;
 
 use db::{
     apply_row_mutations, begin_transaction as begin_transaction_db,
@@ -654,6 +655,7 @@ pub fn run() {
             estimate_backup_rows,
             backup_database,
             logging::log_message,
+            redact::set_log_redactions,
             delta_update::update_check,
             delta_update::update_install
         ])

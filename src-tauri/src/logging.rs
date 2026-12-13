@@ -34,6 +34,17 @@ pub fn current_launch_log_name() -> String {
 // large size cap so a whole session lands in one file, never rotated away mid-run.
 // Logging is a side channel: if the log dir is unwritable we skip it and the app
 // still launches (the LogDir target would otherwise error out of app setup).
+fn redacting_format(
+    out: tauri_plugin_log::fern::FormatCallback,
+    message: &std::fmt::Arguments,
+    _record: &log::Record,
+) {
+    out.finish(format_args!(
+        "{}",
+        crate::redact::redact(&message.to_string())
+    ));
+}
+
 pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri_plugin_log::{Target, TargetKind};
 
@@ -46,11 +57,12 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     // still receives each line exactly once.
     let plugin = tauri_plugin_log::Builder::new()
         .targets([
-            Target::new(TargetKind::Stdout),
+            Target::new(TargetKind::Stdout).format(redacting_format),
             Target::new(TargetKind::LogDir {
                 file_name: Some(log_name.clone()),
-            }),
-            Target::new(TargetKind::Webview),
+            })
+            .format(redacting_format),
+            Target::new(TargetKind::Webview).format(redacting_format),
         ])
         .level(log::LevelFilter::Info)
         .level_for("purequery_lib", log::LevelFilter::Debug)
@@ -124,6 +136,10 @@ pub fn format_db_ok(command: &str, fields: &str, detail: &str, ms: u128) -> Stri
 
 pub fn format_db_err(command: &str, fields: &str, ms: u128, error: &str) -> String {
     format!("db: {command} {fields} failed ({ms}ms): {error}")
+}
+
+pub fn format_redactions(count: usize) -> String {
+    format!("app: log redactions set count={count}")
 }
 
 pub fn format_tx_unsupported(verb: &str, connection_id: &str, engine: &str) -> String {
@@ -250,7 +266,7 @@ mod tests {
 // STACK-F1: leveled facade bridge + one generic line shape for every remaining #[tauri::command].
 #[cfg(test)]
 mod action_logging_tests {
-    use super::{format_db_err, format_db_ok, format_tx_unsupported, log_level};
+    use super::{format_db_err, format_db_ok, format_redactions, format_tx_unsupported, log_level};
 
     // behavior (AC-002): each facade level maps to the same log::Level (no remap); trace has its own
     // arm and an unknown level falls back to Info.
@@ -353,6 +369,12 @@ mod action_logging_tests {
                 expected
             );
         }
+    }
+
+    // behavior (AC-014): the redaction line carries the count only, never a value.
+    #[test]
+    fn should_format_redactions_line_with_count_only() {
+        assert_eq!(format_redactions(3), "app: log redactions set count=3");
     }
 
     // behavior (AC-026, TC-029): a transaction verb rejected for a non-SQL engine names the verb,

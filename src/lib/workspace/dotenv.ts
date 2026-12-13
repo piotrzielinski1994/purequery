@@ -42,6 +42,21 @@ export function serializeDotenv(rows: Variable[]): string {
     .join("\n");
 }
 
+export function envValues(
+  tree: readonly TreeNode[],
+  rootText: string,
+): string[] {
+  const folderTexts = (nodes: readonly TreeNode[]): string[] =>
+    nodes.flatMap((node) =>
+      node.kind === "folder"
+        ? [node.dotenv ?? "", ...folderTexts(node.children)]
+        : [],
+    );
+  return [rootText, ...folderTexts(tree)].flatMap((text) => [
+    ...parseDotenv(text).values(),
+  ]);
+}
+
 function foldersAbove(
   nodes: readonly TreeNode[],
   id: string,
