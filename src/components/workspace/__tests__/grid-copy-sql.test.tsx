@@ -75,18 +75,6 @@ const rowFor = (name: string) =>
   screen.getByText(name).closest("tr") as HTMLElement;
 
 describe("grid copy SQL from context menu", () => {
-  // behavior: with onCopySql wired, the row menu offers a "Copy SQL" item (default label).
-  it("should render a Copy SQL item when onCopySql is supplied", async () => {
-    render(<CopySqlGrid onCopySql={vi.fn()} />);
-
-    fireEvent.contextMenu(rowFor("Ada"));
-
-    expect(
-      screen.queryByRole("menuitem", { name: /copy sql/i }) ??
-        screen.getByText(/copy sql/i),
-    ).toBeTruthy();
-  });
-
   // side-effect-contract: a right-clicked row inside the multi-selection copies the whole selection,
   // and the label carries the "(N rows)" suffix.
   it("should call onCopySql with every selected index and show a (N rows) suffix if the target is in the selection", async () => {

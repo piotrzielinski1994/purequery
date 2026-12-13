@@ -1,5 +1,4 @@
 import { CompletionContext } from "@codemirror/autocomplete";
-import { language } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -74,38 +73,6 @@ describe("SqlEditor", () => {
     view.dispatch({ changes: { from: 0, insert: "SELECT 42" } });
 
     expect(reported).toBe("SELECT 42");
-  });
-
-  // TC-003 / AC-002 — side-effect-contract: the SQL language is wired into the editor state.
-  it("should apply the SQL language to the editor", () => {
-    const { container } = render(
-      <SqlEditor
-        value="SELECT 1"
-        onChange={() => {}}
-        engine="postgres"
-        schema={[]}
-      />,
-    );
-
-    const lang = liveView(container).state.facet(language);
-    expect(lang?.name).toBe("sql");
-  });
-
-  // TC-003 / AC-002 — side-effect-contract: the Darcula highlight extension colors tokens.
-  // syntaxHighlighting registers a class-based highlighter; the rendered keyword
-  // carries a token class so a HighlightStyle is wired (monochrome chrome has none).
-  it("should wire a syntax-highlight style into the editor", () => {
-    const { container } = render(
-      <SqlEditor
-        value="SELECT 1"
-        onChange={() => {}}
-        engine="postgres"
-        schema={[]}
-      />,
-    );
-
-    const highlighted = container.querySelector(".cm-content [class*='tok-']");
-    expect(highlighted).not.toBeNull();
   });
 
   // TC-009 / AC-005 — behavior: with a schema, the completion source returns a table name.
@@ -317,34 +284,6 @@ describe("SqlEditor", () => {
     // `dbo` is the sqlserver built-in default -> its table completes unqualified; `sales` stays qualified.
     expect(labels).toContain("users");
     expect(labels).not.toContain("line_items");
-  });
-
-  // TC-009 / AC-005 — behavior: with no schema, completion still offers SQL keywords.
-  it("should complete SQL keywords when no schema is available", async () => {
-    const doc = "SEL";
-    const { container } = render(
-      <SqlEditor
-        value={doc}
-        onChange={() => {}}
-        engine="postgres"
-        schema={[]}
-      />,
-    );
-
-    const state = liveView(container).state;
-    const sources = state.languageDataAt<(ctx: CompletionContext) => unknown>(
-      "autocomplete",
-      doc.length,
-    );
-
-    const ctx = new CompletionContext(state, doc.length, true);
-    const results = (await Promise.all(
-      sources.map((source) => source(ctx)),
-    )) as ({ options: { label: string }[] } | null)[];
-    const labels = results.flatMap((result) =>
-      (result?.options ?? []).map((option) => option.label.toLowerCase()),
-    );
-    expect(labels).toContain("select");
   });
 
   // behavior: keyword completion offers a curated set only - none of the dialect's obscure

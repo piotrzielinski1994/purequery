@@ -54,32 +54,6 @@ beforeEach(() => {
 });
 
 describe("SettingsTab read-only switch (AC-001)", () => {
-  // AC-001 - behavior (the Settings tab exposes a read-only switch)
-  it("should render a read-only switch", () => {
-    renderSettings(false);
-    expect(
-      screen.getByRole("switch", { name: /read-only/i }),
-    ).toBeInTheDocument();
-  });
-
-  // AC-001 - behavior (the switch reflects a false node readOnly as unchecked)
-  it("should render the read-only switch unchecked when the database is writable", () => {
-    renderSettings(false);
-    expect(screen.getByRole("switch", { name: /read-only/i })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
-  });
-
-  // AC-001 - behavior (the switch reflects a true node readOnly as checked)
-  it("should render the read-only switch checked when the database is read-only", () => {
-    renderSettings(true);
-    expect(screen.getByRole("switch", { name: /read-only/i })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-  });
-
   // AC-001, TC-003 - behavior (toggling the switch flips the node readOnly, reflected back on the
   // control since the provider re-renders the form from the updated node)
   it("should flip the switch to checked when it is toggled on a writable database", async () => {

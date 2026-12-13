@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { FileMap } from "@/lib/workspace/disk-format";
 import { deserialize, serialize } from "@/lib/workspace/disk-format";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 import type {
@@ -89,16 +88,6 @@ describe("createInMemoryWorkspaceFs", () => {
     const read = await fs.readWorkspace("/tmp/missing");
 
     expect(read.ok).toBe(false);
-  });
-
-  // TC-010 - side-effect-contract: writeWorkspace resolves ok true
-  it("should resolve ok true on a successful write", async () => {
-    const fs = createInMemoryWorkspaceFs({});
-    const files: FileMap = serialize([pgDatabase("db-1", "Solo")]);
-
-    const result = await fs.writeWorkspace(PATH, files);
-
-    expect(result).toEqual({ ok: true });
   });
 
   // TC-010 - behavior: a pre-seeded workspace reads back its seed

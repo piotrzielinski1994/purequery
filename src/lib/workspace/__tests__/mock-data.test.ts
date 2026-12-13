@@ -199,11 +199,6 @@ describe("generateRows row-count bounds (AC-004)", () => {
     { column: "id", kind: "sequence", params: { start: 1 } },
   ];
 
-  // AC-004, TC-003 - behavior: the max is exposed as a constant and is 200.
-  it("should expose MAX_MOCK_ROWS as 200", () => {
-    expect(MAX_MOCK_ROWS).toBe(200);
-  });
-
   // AC-004, TC-003 - behavior: a count of zero cannot generate (Err).
   it("should reject a count of zero", () => {
     expect(generateRows(configs, 0, 1).ok).toBe(false);

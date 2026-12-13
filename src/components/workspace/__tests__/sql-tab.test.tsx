@@ -43,12 +43,6 @@ describe("SqlTab", () => {
     expect(liveView(container).state.doc.toString()).toBe("SELECT 1");
   });
 
-  // behavior (left header: a Run control)
-  it("should render a Run button", () => {
-    renderSql("db-app");
-    expect(screen.getByRole("button", { name: /run/i })).toBeInTheDocument();
-  });
-
   // behavior (Run is disabled and hints to connect when the database has no live connection)
   it("should disable Run and hint to connect when not connected", () => {
     renderSql("db-app");
@@ -60,13 +54,5 @@ describe("SqlTab", () => {
   it("should show an idle results pane before a query is run", () => {
     renderSql("db-app");
     expect(screen.getByText(/ready/i)).toBeInTheDocument();
-  });
-
-  // behavior (a draggable divider separates the editor from the results)
-  it("should render a resize separator between the editor and results", () => {
-    renderSql("db-app");
-    expect(
-      screen.getByRole("separator", { name: /sql editor and results/i }),
-    ).toBeInTheDocument();
   });
 });

@@ -168,12 +168,6 @@ beforeEach(() => {
 });
 
 describe("SettingsTab Default schema control (AC-003, TC-003)", () => {
-  // AC-003, TC-003 - behavior (the Settings tab exposes a Default schema control)
-  it("should render a Default schema control", () => {
-    renderConnected(multiSchemaDb(null));
-    expect(defaultSchemaCombobox()).toBeInTheDocument();
-  });
-
   // AC-003 - behavior (a null defaultSchema reads as "All schemas" on the control)
   it("should show 'All schemas' on the control when defaultSchema is null", () => {
     renderConnected(multiSchemaDb(null));

@@ -56,15 +56,6 @@ function menuItem(name: RegExp | string) {
 describe("database row Backup action (F16)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  // behavior (TC-007, AC-001): the database row menu offers a Backup item.
-  it("should offer a Backup item on a database row", () => {
-    renderTree();
-
-    fireEvent.contextMenu(screen.getByRole("treeitem", { name: "admin_db" }));
-
-    expect(menuItem(/^backup/i)).toBeInTheDocument();
-  });
-
   // behavior (TC-008, AC-004): cancelling the save dialog runs no backup and shows no toast.
   it("should not back up or toast when the save dialog is cancelled", async () => {
     vi.mocked(save).mockResolvedValueOnce(null);

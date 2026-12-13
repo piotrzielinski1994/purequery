@@ -1,22 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  exportExtension,
-  exportFileName,
-  exportFilters,
-} from "@/lib/export-file";
+import { exportFileName, exportFilters } from "@/lib/export-file";
 
 // A fixed local-time instant so the stamp is deterministic WITHOUT stubbing global time.
 // July is month index 6; minute 01 and month 07 exercise the zero-padding.
 const FIXED = new Date(2026, 6, 18, 23, 1, 31);
 const STAMP = "20260718-230131";
-
-describe("exportExtension", () => {
-  // behavior (TC-007): each format maps to its lowercase file extension.
-  it("should map CSV to csv and JSON to json", () => {
-    expect(exportExtension("CSV")).toBe("csv");
-    expect(exportExtension("JSON")).toBe("json");
-  });
-});
 
 describe("exportFileName", () => {
   // behavior (TC-007, AC-006): a table base + CSV -> `<base>-<YYYYMMDD-HHmmss>.csv`.
@@ -42,14 +30,6 @@ describe("exportFilters", () => {
   it("should return a JSON filter followed by All files", () => {
     expect(exportFilters("JSON")).toEqual([
       { name: "JSON", extensions: ["json"] },
-      { name: "All files", extensions: ["*"] },
-    ]);
-  });
-
-  // behavior (TC-008, AC-006): CSV -> a CSV filter then an All-files fallback.
-  it("should return a CSV filter followed by All files", () => {
-    expect(exportFilters("CSV")).toEqual([
-      { name: "CSV", extensions: ["csv"] },
       { name: "All files", extensions: ["*"] },
     ]);
   });

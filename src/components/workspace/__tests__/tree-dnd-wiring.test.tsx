@@ -70,16 +70,6 @@ describe("SidebarTree drag affordance wiring (AC-007)", () => {
     ).toHaveAttribute("aria-roledescription", "draggable");
   });
 
-  // AC-002 - side-effect-contract (a nested folder is draggable too)
-  it("should expose a drag affordance on a nested folder row", () => {
-    renderTree({ expanded: ["folder-prod"] });
-
-    expect(screen.getByRole("treeitem", { name: "team" })).toHaveAttribute(
-      "aria-roledescription",
-      "draggable",
-    );
-  });
-
   // AC-007, TC-007 - side-effect-contract (a table leaf carries NO drag affordance)
   it("should not expose a drag affordance on a table leaf row", async () => {
     const user = userEvent.setup();

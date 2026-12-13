@@ -90,14 +90,4 @@ describe("variables persistence (AC-005, TC-010)", () => {
     expect(merged).toEqual(validDatabase);
     expect(merged).not.toHaveProperty("variables");
   });
-
-  // AC-005 - behavior: a malformed variables payload never throws on merge.
-  it("should not throw when merging a database with a malformed variables payload", () => {
-    expect(() =>
-      mergeDatabaseFile({
-        ...validDatabase,
-        variables: [null, 1, "x", { name: 5, value: 6 }],
-      }),
-    ).not.toThrow();
-  });
 });

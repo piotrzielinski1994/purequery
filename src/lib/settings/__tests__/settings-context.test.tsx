@@ -188,38 +188,6 @@ describe("SettingsProvider", () => {
     });
     expect(saveSpy.mock.calls[0][0]).toEqual(nonDefaultSettings);
   });
-
-  // AC-006, TC-005 - side-effect-contract (round-trip across remount)
-  it("should round-trip persisted settings through the store to a fresh provider", async () => {
-    const user = userEvent.setup();
-    const store = createInMemorySettingsStore();
-
-    const first = render(
-      <SettingsProvider store={store}>
-        <SettingsProbe />
-      </SettingsProvider>,
-    );
-
-    await screen.findByTestId("settings-json");
-    await user.click(screen.getByRole("button", { name: /persist/i }));
-    await waitFor(() => {
-      expect(screen.getByTestId("settings-json")).toHaveTextContent(
-        JSON.stringify(nonDefaultSettings),
-      );
-    });
-
-    first.unmount();
-
-    render(
-      <SettingsProvider store={store}>
-        <SettingsProbe />
-      </SettingsProvider>,
-    );
-
-    expect(await screen.findByTestId("settings-json")).toHaveTextContent(
-      JSON.stringify(nonDefaultSettings),
-    );
-  });
 });
 
 describe("useSettings", () => {

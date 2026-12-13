@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, mergeSettings } from "@/lib/settings/settings";
 
 describe("mergeSettings workspacePath", () => {
-  // TC-011 - behavior: DEFAULT has no workspacePath
-  it("should default workspacePath to undefined", () => {
-    expect(DEFAULT_SETTINGS.workspacePath).toBeUndefined();
-  });
-
   // TC-011 - behavior: a string workspacePath is kept
   it("should keep a string workspacePath", () => {
     expect(

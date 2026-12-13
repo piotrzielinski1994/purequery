@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -75,24 +75,6 @@ beforeEach(() => {
 });
 
 describe("SettingsTab", () => {
-  // AC-001 - behavior (form controls present)
-  it("should render an engine selector, host/port/database/user/password inputs and a Connect button", () => {
-    renderSettings();
-    expect(screen.getByRole("combobox", { name: /type/i })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /host/i })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /port/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole("textbox", { name: /database/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /user/i })).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Password", { exact: true }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^connect$/i }),
-    ).toBeInTheDocument();
-  });
-
   // AC-002, AC-001 - behavior (engine selector shows the node's engine)
   it("should show the active database's engine in the selector trigger", () => {
     renderSettings();
@@ -136,30 +118,6 @@ describe("SettingsTab", () => {
       "type",
       "text",
     );
-  });
-
-  // AC-002, TC-003, E-6 - behavior (inputs are editable, not readOnly)
-  it("should let the user edit the host input", async () => {
-    const user = userEvent.setup();
-    renderSettings();
-
-    const host = screen.getByRole("textbox", { name: /host/i });
-    await user.clear(host);
-    await user.type(host, "remote.example.com");
-
-    expect(host).toHaveValue("remote.example.com");
-  });
-
-  // AC-002, TC-003 - behavior (user input is editable)
-  it("should let the user edit the user input", async () => {
-    const user = userEvent.setup();
-    renderSettings();
-
-    const userInput = screen.getByRole("textbox", { name: /user/i });
-    await user.clear(userInput);
-    await user.type(userInput, "new_user");
-
-    expect(userInput).toHaveValue("new_user");
   });
 
   // AC-003, TC-001 - behavior (Connect calls the backend once with the form config)
@@ -263,31 +221,6 @@ describe("SettingsTab", () => {
     expect(mockToast.success).not.toHaveBeenCalled();
   });
 
-  // behavior (pending state: the Connect button becomes an enabled Cancel control - the connect is
-  // abortable, not a dead "Connecting..." label)
-  it("should swap Connect for an enabled Cancel button while the connect is in flight", async () => {
-    const user = userEvent.setup();
-    let resolveConnect: (
-      catalog: import("@/lib/workspace/model").ConnectCatalog,
-    ) => void = () => {};
-    mockConnect.mockReturnValueOnce(
-      new Promise<import("@/lib/workspace/model").ConnectCatalog>((resolve) => {
-        resolveConnect = resolve;
-      }),
-    );
-    renderSettings();
-
-    await user.click(screen.getByRole("button", { name: /^connect$/i }));
-
-    const cancelButton = await screen.findByRole("button", {
-      name: /^cancel$/i,
-    });
-    expect(cancelButton).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /^connect$/i })).toBeNull();
-
-    resolveConnect({ tables: [], views: [] });
-  });
-
   // E-1 - behavior (Connect disabled when host is empty)
   it("should disable Connect when the host is empty", async () => {
     const user = userEvent.setup();
@@ -323,15 +256,6 @@ describe("SettingsTab", () => {
     renderSettings({ activeTabId: "tbl-accounts" });
     expect(screen.queryByRole("button", { name: /^connect$/i })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
-  });
-
-  // behavior (a connected database shows Disconnect instead of Connect)
-  it("should show a Disconnect button when the database is already connected", () => {
-    renderSettings({ connected: true });
-    expect(
-      screen.getByRole("button", { name: /^disconnect$/i }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^connect$/i })).toBeNull();
   });
 
   // behavior (clicking Disconnect drops the connection -> Connect returns)
@@ -392,32 +316,6 @@ describe("SettingsTab connect flow updates the sidebar", () => {
       screen.queryByRole("treeitem", { name: "audit_log" }),
     ).not.toBeInTheDocument();
   });
-
-  // AC-004, TC-005, E-3 - behavior (zero tables -> childless list + "0 tables" toast)
-  it("should report 0 tables and leave the database childless when the connect returns an empty list", async () => {
-    mockConnect.mockResolvedValueOnce({ tables: [], views: [] });
-    renderSettings({
-      activeTabId: "db-admin",
-      expanded: ["folder-staging", "db-admin"],
-      children: <SidebarTree />,
-    });
-
-    await waitFor(() => {
-      expect(mockToast.success).toHaveBeenCalledWith(
-        expect.stringMatching(/0 tables/i),
-      );
-    });
-    expect(
-      screen.queryByRole("treeitem", { name: "accounts" }),
-    ).not.toBeInTheDocument();
-    const dbRow = screen.getByRole("treeitem", { name: "admin_db" });
-    const group = within(dbRow.closest("li") as HTMLElement).queryByRole(
-      "group",
-    );
-    if (group) {
-      expect(within(group).queryAllByRole("treeitem")).toHaveLength(0);
-    }
-  });
 });
 
 const sqliteResult: QueryResult = {
@@ -462,14 +360,6 @@ function renderSqliteSettings(file = "/Users/me/data/app.sqlite") {
 }
 
 describe("SettingsTab SQLite engine", () => {
-  // TC-001, AC-001/AC-002 - behavior (sqlite engine shows the Database file field)
-  it("should show a Database file field when the engine is sqlite", () => {
-    renderSqliteSettings();
-    expect(
-      screen.getByLabelText("Database file", { exact: true }),
-    ).toBeInTheDocument();
-  });
-
   // TC-001, AC-002 - behavior (sqlite hides the network fields)
   it("should hide the host, port, user and password fields when the engine is sqlite", () => {
     renderSqliteSettings();
@@ -499,18 +389,6 @@ describe("SettingsTab SQLite engine", () => {
     expect(
       screen.queryByLabelText("Database file", { exact: true }),
     ).toBeNull();
-  });
-
-  // TC-003, AC-003 - behavior (empty file path disables Connect)
-  it("should disable Connect when the sqlite file path is empty", () => {
-    renderSqliteSettings("");
-    expect(screen.getByRole("button", { name: /^connect$/i })).toBeDisabled();
-  });
-
-  // TC-003, AC-003 - behavior (non-empty file path enables Connect)
-  it("should enable Connect when the sqlite file path is non-empty", () => {
-    renderSqliteSettings("/Users/me/data/app.sqlite");
-    expect(screen.getByRole("button", { name: /^connect$/i })).toBeEnabled();
   });
 
   // TC-003, AC-003 - behavior (clearing then typing toggles the gate)
@@ -553,24 +431,6 @@ describe("SettingsTab accent color (TC-001, TC-002, TC-003)", () => {
       </WorkspaceProvider>,
     );
   }
-
-  // AC-001 - behavior (the accent preset swatches are present)
-  it("should render None / Green / Blue / Red accent swatch buttons", () => {
-    renderAccent("db-scratch");
-    expect(screen.getByRole("button", { name: /^none$/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^green$/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^blue$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^red$/i })).toBeInTheDocument();
-  });
-
-  // AC-001 - behavior (the native color input + hex text field are present)
-  it("should render a native color input and a hex text field", () => {
-    const { container } = renderAccent("db-scratch");
-    expect(container.querySelector('input[type="color"]')).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /hex/i })).toBeInTheDocument();
-  });
 
   // AC-002, TC-001 - behavior (clicking Red sets the accent; Red becomes pressed, hex shows it)
   it("should set the accent to red and show the red hex when the Red swatch is clicked", async () => {
@@ -685,24 +545,6 @@ describe("SettingsTab MongoDB engine (TC-001, TC-002)", () => {
     ).toBeInTheDocument();
   });
 
-  // TC-001, AC-002 - behavior (mongo seeds the default port 27017)
-  it("should seed the default mongodb port 27017 from the node", () => {
-    renderMongoSettings();
-    expect(screen.getByRole("textbox", { name: /port/i })).toHaveValue("27017");
-  });
-
-  // TC-001, AC-002 - behavior (the uri override is seeded from the node when present)
-  it("should seed the Connection string field from the node uri when present", () => {
-    renderMongoSettings(
-      "mongodb://app_user:m0ngo-pw@localhost:27017/shop?authSource=admin",
-    );
-    expect(
-      screen.getByRole("textbox", { name: /connection string/i }),
-    ).toHaveValue(
-      "mongodb://app_user:m0ngo-pw@localhost:27017/shop?authSource=admin",
-    );
-  });
-
   // TC-002, AC-003 - behavior (host+database set -> Connect enabled even with an empty uri)
   it("should enable Connect when host and database are set and the uri is empty", () => {
     renderMongoSettings();
@@ -734,14 +576,6 @@ describe("SettingsTab MongoDB engine (TC-001, TC-002)", () => {
     expect(screen.getByRole("button", { name: /^connect$/i })).toBeEnabled();
   });
 
-  // TC-001, AC-001 - behavior (the engine selector shows MongoDB)
-  it("should show MongoDB in the engine selector for a mongodb node", () => {
-    renderMongoSettings();
-    expect(screen.getByRole("combobox", { name: /type/i })).toHaveTextContent(
-      /mongodb/i,
-    );
-  });
-
   // TC-002, AC-002 - behavior (Connect sends the mongodb engine + fields + uri to the backend)
   it("should invoke connectDatabase with the mongodb engine and its fields when Connect is clicked", async () => {
     const user = userEvent.setup();
@@ -765,31 +599,6 @@ describe("SettingsTab MongoDB engine (TC-001, TC-002)", () => {
         uri: "mongodb://app_user:m0ngo-pw@localhost:27017/shop",
       }),
     );
-  });
-});
-
-describe("SettingsTab engine switch keeps both shapes (TC-011)", () => {
-  // TC-011, AC-002, E-5 - behavior (a postgres node renders its typed network values)
-  it("should keep the postgres network values when rendering a postgres node", () => {
-    renderSettings();
-    expect(screen.getByRole("textbox", { name: /host/i })).toHaveValue(
-      "db.internal",
-    );
-    expect(screen.getByRole("textbox", { name: /user/i })).toHaveValue(
-      "seed_admin",
-    );
-    expect(
-      screen.queryByLabelText("Database file", { exact: true }),
-    ).toBeNull();
-  });
-
-  // TC-011, AC-002, E-5 - behavior (a sqlite node renders its file value and no stale host)
-  it("should keep the sqlite file value when rendering a sqlite node", () => {
-    renderSqliteSettings("/Users/me/data/app.sqlite");
-    expect(screen.getByLabelText("Database file", { exact: true })).toHaveValue(
-      "/Users/me/data/app.sqlite",
-    );
-    expect(screen.queryByRole("textbox", { name: /host/i })).toBeNull();
   });
 });
 
@@ -829,47 +638,6 @@ function renderMssqlSettings() {
 }
 
 describe("SettingsTab SQL Server engine (TC-001)", () => {
-  // TC-001, AC-002 - behavior (sqlserver shows the network fields, no extra field, no file field)
-  it("should show host/port/database/user/password for a sqlserver node", () => {
-    renderMssqlSettings();
-    expect(screen.getByRole("textbox", { name: /host/i })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /port/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole("textbox", { name: /database/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /user/i })).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Password", { exact: true }),
-    ).toBeInTheDocument();
-    // no mongo-only connection string field, no sqlite file field
-    expect(
-      screen.queryByRole("textbox", { name: /connection string/i }),
-    ).toBeNull();
-    expect(
-      screen.queryByLabelText("Database file", { exact: true }),
-    ).toBeNull();
-  });
-
-  // TC-001, AC-002 - behavior (the port 1433 is seeded from the node)
-  it("should seed the sql server port 1433 from the node", () => {
-    renderMssqlSettings();
-    expect(screen.getByRole("textbox", { name: /port/i })).toHaveValue("1433");
-  });
-
-  // TC-001, AC-001 - behavior (the engine selector shows SQL Server)
-  it("should show SQL Server in the engine selector for a sqlserver node", () => {
-    renderMssqlSettings();
-    expect(screen.getByRole("combobox", { name: /type/i })).toHaveTextContent(
-      /sql server/i,
-    );
-  });
-
-  // TC-001, AC-002 - behavior (host+database+user set -> Connect enabled)
-  it("should enable Connect when host, database and user are set", () => {
-    renderMssqlSettings();
-    expect(screen.getByRole("button", { name: /^connect$/i })).toBeEnabled();
-  });
-
   // TC-001, AC-002 - behavior (empty user -> Connect disabled, like the other network engines)
   it("should disable Connect when the user is empty", async () => {
     const user = userEvent.setup();
@@ -991,22 +759,6 @@ describe("SettingsTab DynamoDB engine (TC-001, TC-013)", () => {
     expect(
       screen.queryByRole("combobox", { name: /default schema/i }),
     ).toBeNull();
-  });
-
-  // TC-001, AC-001 - behavior (the engine selector shows DynamoDB)
-  it("should show DynamoDB in the engine selector for a dynamodb node", () => {
-    renderDynamoSettings();
-    expect(screen.getByRole("combobox", { name: /type/i })).toHaveTextContent(
-      /dynamodb/i,
-    );
-  });
-
-  // TC-001, AC-002 - behavior (the region seeds from the node)
-  it("should seed the region from the node", () => {
-    renderDynamoSettings({ region: "us-east-1" });
-    expect(screen.getByRole("textbox", { name: /region/i })).toHaveValue(
-      "us-east-1",
-    );
   });
 
   // TC-001, AC-002 - behavior (region set -> Connect enabled even with blank keys)

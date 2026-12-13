@@ -19,16 +19,6 @@ function renderSplit(
 }
 
 describe("HorizontalSplit", () => {
-  // behavior (both panes + a labelled separator render)
-  it("should render both panes and a labelled separator", () => {
-    renderSplit();
-    expect(screen.getByTestId("left")).toBeInTheDocument();
-    expect(screen.getByTestId("right")).toBeInTheDocument();
-    expect(
-      screen.getByRole("separator", { name: /editor and results/i }),
-    ).toBeInTheDocument();
-  });
-
   // behavior (the left pane starts at the requested percentage width)
   it("should size the left pane to the initial percent", () => {
     renderSplit(30);

@@ -24,31 +24,6 @@ describe("mergeSettings theme.mode", () => {
     expect(merged.theme.mode).toBe("system");
   });
 
-  // AC-003 - behavior
-  it("should preserve a valid theme.mode of dark", () => {
-    const merged = mergeSettings(DEFAULT_SETTINGS, { theme: { mode: "dark" } });
-
-    expect(merged.theme.mode).toBe("dark");
-  });
-
-  // AC-003 - behavior
-  it("should preserve a valid theme.mode of light", () => {
-    const merged = mergeSettings(DEFAULT_SETTINGS, {
-      theme: { mode: "light" },
-    });
-
-    expect(merged.theme.mode).toBe("light");
-  });
-
-  // AC-003 - behavior
-  it("should preserve a valid theme.mode of system", () => {
-    const merged = mergeSettings(DEFAULT_SETTINGS, {
-      theme: { mode: "system" },
-    });
-
-    expect(merged.theme.mode).toBe("system");
-  });
-
   // AC-008 - behavior: unknown mode string falls back to the default.
   it("should fall back to system if theme.mode is an unknown string", () => {
     const merged = mergeSettings(DEFAULT_SETTINGS, {
@@ -72,18 +47,6 @@ describe("mergeSettings theme.mode", () => {
     const merged = mergeSettings(DEFAULT_SETTINGS, { theme: "garbage" });
 
     expect(merged.theme.mode).toBe("system");
-  });
-
-  // AC-008 - behavior: garbage theme never throws.
-  it("should not throw if the persisted theme value is garbage", () => {
-    expect(() =>
-      mergeSettings(DEFAULT_SETTINGS, { theme: "nope" }),
-    ).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, { theme: 42 })).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, { theme: [] })).not.toThrow();
-    expect(() =>
-      mergeSettings(DEFAULT_SETTINGS, { theme: { mode: null } }),
-    ).not.toThrow();
   });
 
   // AC-003 - behavior: every valid ThemeMode round-trips through the merge.

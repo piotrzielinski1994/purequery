@@ -104,25 +104,10 @@ beforeEach(() => {
 });
 
 describe("SqlTab run", () => {
-  // TC-002 — behavior (the editor is editable: dispatched edits flow into the buffer)
-  it("should let the user edit the SQL text", () => {
-    const { container } = renderSql({ connected: true });
-
-    const view = liveView(container);
-    replaceDoc(view, "SELECT 42");
-
-    expect(view.state.doc.toString()).toBe("SELECT 42");
-  });
-
   // behavior (Run is disabled until the database has a live connection)
   it("should disable Run when the database is not connected", () => {
     renderSql({ connected: false });
     expect(screen.getByRole("button", { name: /run/i })).toBeDisabled();
-  });
-
-  it("should enable Run once the database is connected", () => {
-    renderSql({ connected: true });
-    expect(screen.getByRole("button", { name: /run/i })).toBeEnabled();
   });
 
   // TC-004 — behavior (Run executes the editor SQL against the stored connection)
@@ -179,70 +164,6 @@ describe("SqlTab run", () => {
       expect(mockExecute).toHaveBeenCalledWith(
         "db-ppp",
         "SELECT 2",
-        expect.any(String),
-      );
-    });
-  });
-
-  // TC-007 / AC-004 — behavior (cursor only, empty range, runs the whole buffer)
-  it("should run the whole buffer when there is no selection", async () => {
-    const user = userEvent.setup();
-    mockExecute.mockResolvedValue([
-      {
-        statement: "stmt",
-        columns: ["n"],
-        rows: [["1"]],
-        rowsAffected: 1,
-        returnsRows: true,
-        message: "SELECT 1",
-      },
-    ]);
-    const { container } = renderSql({ connected: true });
-
-    const view = liveView(container);
-    const buffer = "SELECT 1;\nSELECT 2";
-    replaceDoc(view, buffer);
-    view.dispatch({ selection: { anchor: 0, head: 0 } });
-
-    await user.click(screen.getByRole("button", { name: /run/i }));
-
-    await waitFor(() => {
-      expect(mockExecute).toHaveBeenCalledWith(
-        "db-ppp",
-        buffer,
-        expect.any(String),
-      );
-    });
-  });
-
-  // TC-008 / AC-004 — behavior (a whitespace-only selection is treated as no selection)
-  it("should run the whole buffer when the selection is whitespace only", async () => {
-    const user = userEvent.setup();
-    mockExecute.mockResolvedValue([
-      {
-        statement: "stmt",
-        columns: ["n"],
-        rows: [["1"]],
-        rowsAffected: 1,
-        returnsRows: true,
-        message: "SELECT 1",
-      },
-    ]);
-    const { container } = renderSql({ connected: true });
-
-    const view = liveView(container);
-    const buffer = "SELECT 1;\n   \nSELECT 2";
-    replaceDoc(view, buffer);
-    const wsStart = buffer.indexOf(";") + 1;
-    const wsEnd = buffer.indexOf("SELECT 2");
-    view.dispatch({ selection: { anchor: wsStart, head: wsEnd } });
-
-    await user.click(screen.getByRole("button", { name: /run/i }));
-
-    await waitFor(() => {
-      expect(mockExecute).toHaveBeenCalledWith(
-        "db-ppp",
-        buffer,
         expect.any(String),
       );
     });

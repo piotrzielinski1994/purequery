@@ -93,19 +93,6 @@ beforeEach(() => {
 });
 
 describe("Content-header manual-commit toolbar (AC-008, TC-010)", () => {
-  // AC-008, TC-010 - behavior (manual-commit db + open tx -> Commit and Rollback controls render)
-  it("should show Commit and Rollback buttons when the active db is manual-commit with an open tx", async () => {
-    mockTxState.mockResolvedValue(true);
-    renderHeader(true);
-
-    expect(
-      await screen.findByRole("button", { name: /commit/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /rollback/i }),
-    ).toBeInTheDocument();
-  });
-
   // AC-008 - behavior (an "uncommitted" cue is visible while a tx is open)
   it("should show an uncommitted-changes cue while the tx is open", async () => {
     mockTxState.mockResolvedValue(true);

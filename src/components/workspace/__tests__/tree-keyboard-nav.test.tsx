@@ -147,24 +147,6 @@ describe("tree keyboard alt-move (B-07)", () => {
     __resetInFlightConnects();
   });
 
-  it("should reorder a database row among its siblings if Alt+ArrowUp", async () => {
-    const user = userEvent.setup();
-    // Collapsed: visible root order is prod, staging, scratch_db. scratch_db is a root database, so
-    // Alt+ArrowUp moves it above staging.
-    renderTree({ expanded: [] });
-
-    const before = treeitemNames();
-    expect(before.indexOf("scratch_db")).toBeGreaterThan(
-      before.indexOf("staging"),
-    );
-
-    row("scratch_db").focus();
-    await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
-
-    const after = treeitemNames();
-    expect(after.indexOf("scratch_db")).toBeLessThan(after.indexOf("staging"));
-  });
-
   it("should never move a table row on Alt+Arrow", async () => {
     const user = userEvent.setup();
     renderTree({

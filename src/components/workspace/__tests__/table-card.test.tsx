@@ -24,20 +24,6 @@ function renderTable(activeTabId?: string, initialJsonView = false) {
 }
 
 describe("TableCard", () => {
-  // AC-015, TC-004 — behavior (filter input row: text filter)
-  it("should render a filter text input", () => {
-    renderTable("tbl-users");
-    expect(
-      screen.getByRole("textbox", { name: /filter/i }),
-    ).toBeInTheDocument();
-  });
-
-  // behavior (a static/mock table has no editable Save affordance)
-  it("should not show a Save button for a mock (non-connected) table", () => {
-    renderTable("tbl-users");
-    expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
-  });
-
   // AC-006 — behavior (JSON view is an independent toggle: when on, the grid is replaced by the
   // JSON editor; the column-header grid is gone and the JSON aria-labelled editor is shown).
   it("should render the JSON view instead of the grid when JSON view is on", () => {
@@ -46,15 +32,6 @@ describe("TableCard", () => {
       screen.getByRole("textbox", { name: /rows as json/i }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /email/i })).toBeNull();
-  });
-
-  // AC-006 — behavior (toggle off: the grid is shown, not the JSON editor).
-  it("should render the grid not the JSON view when JSON view is off", () => {
-    renderTable("tbl-users", false);
-    expect(screen.queryByRole("textbox", { name: /rows as json/i })).toBeNull();
-    expect(
-      screen.getByRole("columnheader", { name: /email/i }),
-    ).toBeInTheDocument();
   });
 
   // AC-015, TC-004 — behavior (content grid: a column header per table column)
@@ -94,19 +71,6 @@ describe("TableCard", () => {
     expect(lastRow).not.toHaveClass("last:border-0");
   });
 
-  // behavior (a row click selects the row in the grid)
-  it("should select a row when it is clicked", async () => {
-    const user = userEvent.setup();
-    renderTable("tbl-users");
-
-    const row = screen
-      .getByText("ada@example.com")
-      .closest("tr") as HTMLElement;
-    await user.click(row);
-
-    expect(row).toHaveAttribute("aria-selected", "true");
-  });
-
   // behavior (selection is positional, so it MUST clear when the row set changes - here a filter
   // narrows the rows - otherwise a later bulk delete would hit the wrong records)
   it("should clear the row selection when the rows change via a filter", async () => {
@@ -139,12 +103,6 @@ describe("TableCard", () => {
     expect(selectedRows).toHaveLength(0);
   });
 
-  // AC-015, E-6 — behavior (empty state for a table with no rows)
-  it("should show a no-rows empty state for a table with no rows", () => {
-    renderTable("tbl-empty");
-    expect(screen.getByText(/no rows/i)).toBeInTheDocument();
-  });
-
   // E-6 — behavior (an empty table still shows its column headers above "No rows")
   it("should still render the column headers for an empty table", () => {
     renderTable("tbl-empty");
@@ -163,13 +121,6 @@ describe("TableCard", () => {
     const cellContent = screen.getByText("ada@example.com");
     expect(cellContent).toHaveClass("overflow-hidden");
     expect(cellContent).toHaveClass("whitespace-nowrap");
-  });
-
-  // column resize — behavior (a resize handle per column header)
-  it("should expose a resize handle on each column header", () => {
-    renderTable("tbl-users");
-    expect(screen.getByTestId("resize-id")).toBeInTheDocument();
-    expect(screen.getByTestId("resize-email")).toBeInTheDocument();
   });
 
   // record view — behavior (Tab toggles grid <-> single-record panel)

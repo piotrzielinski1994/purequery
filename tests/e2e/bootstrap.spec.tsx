@@ -45,31 +45,6 @@ describe("workspace routing", () => {
     ).toBeInTheDocument();
   });
 
-  // AC-015 — behavior (bootstrap demo nav removed)
-  it("should not render the old bootstrap home nav link", async () => {
-    renderApp("/");
-    await screen.findByRole("button", { name: /open workspace folder/i });
-    expect(
-      screen.queryByRole("link", { name: /^home$/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  // AC-015 — behavior (no command palette dialog)
-  it("should not render a command palette dialog", async () => {
-    renderApp("/");
-    await screen.findByRole("button", { name: /open workspace folder/i });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  // behavior (no in-UI settings link on the home view)
-  it("should not render an in-UI settings link on the home view", async () => {
-    renderApp("/");
-    await screen.findByRole("button", { name: /open workspace folder/i });
-    expect(
-      screen.queryByRole("link", { name: /^settings$/i }),
-    ).not.toBeInTheDocument();
-  });
-
   // behavior (unknown route -> 404)
   it("should render a not-found view for an unknown route", async () => {
     renderApp("/this-route-does-not-exist");

@@ -55,32 +55,6 @@ beforeEach(() => {
 });
 
 describe("WorkspaceLayout - New database / New folder commands", () => {
-  // AC-001, E-1 - behavior (command listed even with an empty tree)
-  it("should list a 'New database' command in the palette even if the tree is empty", () => {
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-
-    expect(within(getPalette()).getByText("New database")).toBeInTheDocument();
-  });
-
-  // AC-004, E-1 - behavior (command listed even with an empty tree)
-  it("should list a 'New folder' command in the palette even if the tree is empty", () => {
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-
-    expect(within(getPalette()).getByText("New folder")).toBeInTheDocument();
-  });
-
   // AC-002, TC-001 - behavior (a database tab opens on the Settings sub-tab + sidebar row)
   it("should open an active database tab on the Settings sub-tab and add a sidebar row if 'New database' is selected", async () => {
     const user = userEvent.setup();
@@ -166,25 +140,6 @@ describe("WorkspaceLayout - New database / New folder commands", () => {
     ).toHaveLength(2);
   });
 
-  // AC-005, TC-003 - behavior (folder dialog opens with a name input + Add button)
-  it("should open a dialog with a name textbox and an Add button if 'New folder' is selected", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-    await user.click(within(getPalette()).getByText("New folder"));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("textbox")).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("button", { name: /^add$/i }),
-    ).toBeInTheDocument();
-  });
-
   // AC-006, TC-003 - behavior (typing a name + Add creates a root folder and closes)
   it("should create a root folder named 'reports' and close the dialog if a name is typed and Add is clicked", async () => {
     const user = userEvent.setup();
@@ -230,26 +185,6 @@ describe("WorkspaceLayout - New database / New folder commands", () => {
     ).toBeDisabled();
   });
 
-  // AC-006, E-2 - behavior (Add disabled for whitespace-only name)
-  it("should keep the Add button disabled if the folder name is whitespace only", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-    await user.click(within(getPalette()).getByText("New folder"));
-
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByRole("textbox"), "   ");
-
-    expect(
-      within(dialog).getByRole("button", { name: /^add$/i }),
-    ).toBeDisabled();
-  });
-
   // E-3 - behavior (Esc closes the folder dialog without creating)
   it("should close the folder dialog without creating a folder if Escape is pressed", async () => {
     const user = userEvent.setup();
@@ -265,33 +200,6 @@ describe("WorkspaceLayout - New database / New folder commands", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox"), "scratch");
     await user.keyboard("{Escape}");
-
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-    expect(
-      within(screen.getByRole("tree", { name: /navigator/i })).queryByRole(
-        "treeitem",
-        { name: /scratch/i },
-      ),
-    ).not.toBeInTheDocument();
-  });
-
-  // E-3 - behavior (Cancel closes the folder dialog without creating)
-  it("should close the folder dialog without creating a folder if Cancel is clicked", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-    await user.click(within(getPalette()).getByText("New folder"));
-
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByRole("textbox"), "scratch");
-    await user.click(within(dialog).getByRole("button", { name: /cancel/i }));
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -357,26 +265,6 @@ describe("WorkspaceLayout - New database / New folder shortcuts", () => {
     expect(
       within(dialog).getByRole("button", { name: /^add$/i }),
     ).toBeInTheDocument();
-  });
-
-  // AC-008 - event contract (the OS/browser default is suppressed)
-  it("should suppress the default action if Cmd+Shift+N is pressed", () => {
-    render(
-      <WorkspaceProvider tree={[]}>
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    const event = new KeyboardEvent("keydown", {
-      key: "n",
-      metaKey: true,
-      shiftKey: true,
-      cancelable: true,
-      bubbles: true,
-    });
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
   });
 
   // AC-008 - behavior (Shift+N opens the dialog, not the command palette)

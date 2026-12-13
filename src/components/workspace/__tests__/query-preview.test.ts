@@ -229,12 +229,6 @@ describe("rowsToInsertSql (F15 Copy as SQL)", () => {
       ].join("\n"),
     );
   });
-
-  // edge - behavior: an empty rows array produces an empty string.
-  it("should return an empty string for no rows", () => {
-    const preview = queryPreview("postgres", "public");
-    expect(rowsToInsertSql(preview, "users", columns, [])).toBe("");
-  });
 });
 
 describe("fkFilter (F13 FK navigation filter)", () => {

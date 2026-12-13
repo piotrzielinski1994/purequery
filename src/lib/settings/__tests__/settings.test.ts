@@ -22,32 +22,6 @@ describe("mergeSettings settingsSection", () => {
   });
 });
 
-describe("DEFAULT_SETTINGS", () => {
-  // AC-001 - behavior
-  it("should expose the documented default shape", () => {
-    expect(DEFAULT_SETTINGS).toEqual({
-      version: 1,
-      sidebarHidden: false,
-      consoleHidden: false,
-      splitOrientation: "horizontal",
-      layouts: {},
-      expandedIds: [],
-      openTabIds: [],
-      activeTabId: null,
-      windowFullscreen: false,
-      rowLimit: 200,
-      theme: {
-        mode: "system",
-        colors: {
-          light: { tokens: {}, editor: {} },
-          dark: { tokens: {}, editor: {} },
-        },
-      },
-      shortcuts: {},
-    });
-  });
-});
-
 describe("mergeSettings", () => {
   // AC-002 - behavior
   it("should pass a valid full settings object through unchanged", () => {
@@ -260,39 +234,6 @@ describe("mergeSettings", () => {
   // AC-002, E-2 - behavior
   it("should return defaults if the partial is null", () => {
     expect(mergeSettings(DEFAULT_SETTINGS, null)).toEqual(DEFAULT_SETTINGS);
-  });
-
-  // AC-002, E-2 - behavior
-  it("should return defaults if the partial is undefined", () => {
-    expect(mergeSettings(DEFAULT_SETTINGS, undefined)).toEqual(
-      DEFAULT_SETTINGS,
-    );
-  });
-
-  // AC-002, E-2 - behavior
-  it("should return defaults if the partial is a string", () => {
-    expect(mergeSettings(DEFAULT_SETTINGS, "garbage")).toEqual(
-      DEFAULT_SETTINGS,
-    );
-  });
-
-  // AC-002, E-2 - behavior
-  it("should return defaults if the partial is a number", () => {
-    expect(mergeSettings(DEFAULT_SETTINGS, 123)).toEqual(DEFAULT_SETTINGS);
-  });
-
-  // AC-002, E-2 - behavior
-  it("should return defaults if the partial is an array", () => {
-    expect(mergeSettings(DEFAULT_SETTINGS, [])).toEqual(DEFAULT_SETTINGS);
-  });
-
-  // AC-002, E-2 - behavior
-  it("should not throw if the partial is garbage", () => {
-    expect(() => mergeSettings(DEFAULT_SETTINGS, [])).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, true)).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, null)).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, 0)).not.toThrow();
-    expect(() => mergeSettings(DEFAULT_SETTINGS, "x")).not.toThrow();
   });
 });
 

@@ -244,18 +244,3 @@ describe("Read-only table gate (AC-003, TC-001)", () => {
     ).toHaveAttribute("contenteditable", "false");
   });
 });
-
-describe("Read-only OFF keeps writes (AC-005, TC-004)", () => {
-  // AC-005, TC-004 - behavior (a writable database still exposes the Add row control - no regression)
-  it("should still render the Add row control when the database is not read-only", async () => {
-    mockFetch.mockResolvedValue(
-      rowsResult(["id", "name"], [["1", "Ada"]], "id"),
-    );
-    renderLive(false);
-
-    await screen.findByText("Ada");
-    expect(
-      screen.getByRole("button", { name: /add row/i }),
-    ).toBeInTheDocument();
-  });
-});

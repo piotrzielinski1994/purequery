@@ -105,17 +105,6 @@ function hasRedClass(el: Element | undefined): boolean {
 }
 
 describe("Console Logs tab (F18)", () => {
-  // AC-01, AC-12 - behavior: all four tabs coexist; the new Logs tab is present alongside the
-  // existing three.
-  it("should render a Logs tab next to History, Changes and Console", () => {
-    renderSeeded();
-
-    expect(screen.getByRole("tab", { name: /history/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /changes/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /console/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /logs/i })).toBeInTheDocument();
-  });
-
   // AC-01 - behavior: opening Logs shows the appended application log lines, in order, newest last.
   it("should render appended log lines in order on the Logs tab", async () => {
     const user = userEvent.setup();

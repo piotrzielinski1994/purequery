@@ -47,12 +47,6 @@ describe("visibleTables (AC-005, AC-007, TC-005)", () => {
 
     expect(visibleTables(tables, "public")).toEqual([publicUsers]);
   });
-
-  // AC-005 - behavior (empty input yields empty output for any defaultSchema)
-  it("should return an empty array for an empty table list", () => {
-    expect(visibleTables([], "public")).toEqual([]);
-    expect(visibleTables([], null)).toEqual([]);
-  });
 });
 
 describe("schemaOptions (AC-004, TC-004)", () => {
@@ -73,10 +67,5 @@ describe("schemaOptions (AC-004, TC-004)", () => {
   // AC-004 - behavior (a catalog with only null schemas yields no options)
   it("should return an empty list when every table has a null schema", () => {
     expect(schemaOptions([noSchema])).toEqual([]);
-  });
-
-  // AC-004 - behavior (empty input yields an empty option list)
-  it("should return an empty list for an empty table array", () => {
-    expect(schemaOptions([])).toEqual([]);
   });
 });

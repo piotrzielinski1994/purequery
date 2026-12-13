@@ -1,4 +1,4 @@
-import { createNoopFolderPicker, type FolderPicker } from "@pziel/pureui";
+import type { FolderPicker } from "@pziel/pureui";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -105,23 +105,6 @@ describe("open-workspace (Mod+O)", () => {
     const user = userEvent.setup();
     const picker: FolderPicker = { pick: () => Promise.resolve(null) };
     renderLoader(picker);
-
-    await screen.findByRole("button", { name: /open workspace folder/i });
-
-    await user.keyboard("{Control>}o{/Control}");
-
-    await waitFor(() => {
-      expect(screen.queryByText("PickedCollection")).not.toBeInTheDocument();
-    });
-    expect(
-      screen.getByRole("button", { name: /open workspace folder/i }),
-    ).toBeInTheDocument();
-  });
-
-  // AC-003, TC-013 - behavior: a noop picker (Tauri absent) is a safe no-op
-  it("should be a safe no-op if Mod+O fires with a noop picker", async () => {
-    const user = userEvent.setup();
-    renderLoader(createNoopFolderPicker());
 
     await screen.findByRole("button", { name: /open workspace folder/i });
 

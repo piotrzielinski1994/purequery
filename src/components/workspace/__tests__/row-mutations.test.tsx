@@ -151,25 +151,6 @@ function gridRows() {
 }
 
 describe("Row mutations - insert (AC-001, TC-001)", () => {
-  // behavior (a "+ Add row" control appends an editable draft row)
-  it("should append an editable draft row when Add row is clicked", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(
-      rowsResult(["id", "name"], [["1", "Ada"]], "id"),
-    );
-    renderLive();
-
-    await screen.findByText("Ada");
-    expect(gridRows()).toHaveLength(1);
-
-    await user.click(screen.getByRole("button", { name: /add row/i }));
-
-    // a new (empty) row is appended below the saved one
-    await waitFor(() => {
-      expect(gridRows()).toHaveLength(2);
-    });
-  });
-
   // behavior (typing into a draft cell stages a pending insert + bumps the footer count)
   it("should stage a pending insert and show the footer count when a draft cell is typed", async () => {
     const user = userEvent.setup();

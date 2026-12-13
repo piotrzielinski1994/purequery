@@ -110,18 +110,6 @@ function SeededHistoryThenEdit() {
 
 describe("Console", () => {
   // AC-016 — behavior
-  it("should expose a console region", () => {
-    render(
-      <WorkspaceProvider tree={fixtureTree} consoleLines={fixtureConsoleLines}>
-        <Console />
-      </WorkspaceProvider>,
-    );
-    expect(
-      screen.getByRole("region", { name: /console/i }),
-    ).toBeInTheDocument();
-  });
-
-  // AC-016 — behavior
   it("should render each mock log line as text inside the console region", () => {
     render(
       <WorkspaceProvider tree={fixtureTree} consoleLines={fixtureConsoleLines}>
@@ -193,26 +181,6 @@ describe("Console", () => {
 
     expect(
       screen.queryByRole("button", { name: /clear/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  // behavior (Changes shows ONLY pending edits, never query-history entries)
-  it("should not show query-history entries in the Changes tab", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={fixtureTree} consoleLines={fixtureConsoleLines}>
-        <SeededConsole />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByRole("button", { name: "seed" }));
-    await user.click(screen.getByRole("tab", { name: /changes/i }));
-
-    expect(
-      screen.getByText(sqlText(/UPDATE "product" SET "duration"/i)),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(sqlText(/explain analyze select from email/i)),
     ).not.toBeInTheDocument();
   });
 

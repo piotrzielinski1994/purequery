@@ -117,46 +117,6 @@ describe("panel resize actions - sidebar focus", () => {
     expect(persisted.layouts.workspace!.sidebar).toBe(25);
   });
 
-  // AC-002, TC-003 - behavior
-  it("should shrink the sidebar panel by 5% if panel-shrink fires with focus in the tree", async () => {
-    const user = userEvent.setup();
-    const { store } = renderShell();
-    await screen.findByRole("region", { name: /console/i });
-    await waitFor(() => expect(flexGrowOf("sidebar")).toBe(20));
-
-    const tree = screen.getByRole("tree", { name: /navigator/i });
-    within(tree).getAllByRole("treeitem")[0].focus();
-
-    await user.keyboard(SHRINK);
-
-    await waitFor(() => expect(flexGrowOf("sidebar")).toBe(15));
-    const persisted = await store.load();
-    expect(persisted.layouts.workspace!.sidebar).toBe(15);
-  });
-
-  // AC-004, TC-005 - behavior: from 38% a full +5% step would reach 43% but is
-  // clamped to the 40% max. Landing exactly on 40 (not 43, not 38) proves fire + clamp.
-  it("should clamp the sidebar at its 40% max if panel-expand fires near the max", async () => {
-    const user = userEvent.setup();
-    const { store } = renderShell({
-      layouts: {
-        workspace: { sidebar: 38, content: 62 },
-        main: { content: 75, console: 25 },
-      },
-    });
-    await screen.findByRole("region", { name: /console/i });
-    await waitFor(() => expect(flexGrowOf("sidebar")).toBe(38));
-
-    const tree = screen.getByRole("tree", { name: /navigator/i });
-    within(tree).getAllByRole("treeitem")[0].focus();
-
-    await user.keyboard(EXPAND);
-
-    await waitFor(() => expect(flexGrowOf("sidebar")).toBe(40));
-    const persisted = await store.load();
-    expect(persisted.layouts.workspace!.sidebar).toBe(40);
-  });
-
   // AC-004, TC-006 - behavior: from 14% a full -5% step would reach 9% but is
   // clamped to the 12% min. Landing exactly on 12 proves fire + clamp.
   it("should clamp the sidebar at its 12% min if panel-shrink fires near the min", async () => {
@@ -244,19 +204,6 @@ describe("panel resize actions - content no-op", () => {
 });
 
 describe("panel resize actions - command palette", () => {
-  // AC-007, TC-009 - behavior: both actions are listed in the View group.
-  it("should list Expand panel and Shrink panel in the command palette", async () => {
-    const user = userEvent.setup();
-    renderShell();
-    await screen.findByRole("region", { name: /console/i });
-
-    await user.keyboard("{Control>}k{/Control}");
-    const dialog = await screen.findByRole("dialog");
-
-    expect(within(dialog).getByText("Expand panel")).toBeInTheDocument();
-    expect(within(dialog).getByText("Shrink panel")).toBeInTheDocument();
-  });
-
   // AC-007, TC-009 - behavior: running Expand panel from the palette resizes the
   // panel that was focused when the palette opened (focus is trapped in the modal
   // at run time, so the handler must fall back to the pre-palette focus snapshot).

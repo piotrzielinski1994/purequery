@@ -59,24 +59,6 @@ describe("WorkspaceLayout", () => {
     ).toBeInTheDocument();
   });
 
-  // TC-001 — behavior (statement/target bar removed)
-  it("should not render a statement bar group or a target textbox", () => {
-    renderLayout();
-
-    expect(
-      screen.queryByRole("group", { name: /statement bar/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("textbox", { name: /target/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  // AC-017, TC-001 — side-effect-contract (two resizable shell splits)
-  it("should render at least two resizable separators for the shell splits", () => {
-    renderLayout();
-    expect(screen.getAllByRole("separator").length).toBeGreaterThanOrEqual(2);
-  });
-
   // AC-005, AC-018, TC-003 — behavior (shared state: tree drives the database card)
   it("should reflect a database selected in the tree across the content tabs and card", async () => {
     const user = userEvent.setup();

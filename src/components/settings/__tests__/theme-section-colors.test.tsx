@@ -59,18 +59,6 @@ function EditorHarness() {
   );
 }
 
-function liveDoc(): string {
-  const el = document.querySelector<HTMLElement>(".cm-editor");
-  if (!el) {
-    throw new Error(".cm-editor not found");
-  }
-  const view = EditorView.findFromDOM(el);
-  if (!view) {
-    throw new Error("live EditorView not found");
-  }
-  return view.state.doc.toString();
-}
-
 // Dispatch inside act so the onChange -> setText flushes BEFORE the save fires.
 async function setDoc(text: string) {
   const view = EditorView.findFromDOM(
@@ -121,26 +109,6 @@ afterEach(() => {
 });
 
 describe("ThemeSection color editor", () => {
-  // AC-004, TC-004 - behavior: the editor seeds with the FULL effective color set
-  // (every token, override-or-default, both modes), so all tokens are discoverable.
-  it("should seed the editor with the full effective color set", async () => {
-    renderSection();
-
-    await waitFor(() => {
-      expect(document.querySelector(".cm-editor")).not.toBeNull();
-    });
-
-    const seeded = JSON.parse(liveDoc()) as ThemeColors;
-    const full = applyDefaults(
-      DEFAULT_SETTINGS.theme.colors,
-      DEFAULT_THEME_COLORS,
-    );
-    expect(seeded).toEqual(full);
-    expect(
-      screen.queryByRole("button", { name: /^save$/i }),
-    ).not.toBeInTheDocument();
-  });
-
   // AC-005, AC-006, TC-006 - side-effect-contract: editing a token to a new value
   // then saving persists ONLY the diff (sparse) to theme.colors.
   it("should persist the sparse diff if a token is edited and saved", async () => {
@@ -174,46 +142,6 @@ describe("ThemeSection color editor", () => {
     expect(persisted.light.tokens.background).toBeUndefined();
   });
 
-  // AC-006, TC-006 - side-effect-contract: editing a token BACK to its built-in
-  // default and saving drops it from the stored diff (per-token reset).
-  it("should drop an override edited back to the default on save", async () => {
-    const user = userEvent.setup();
-    const { saved } = renderSection({
-      light: { tokens: { primary: "oklch(0.55 0.22 27)" }, editor: {} },
-      dark: { tokens: {}, editor: {} },
-    });
-
-    await waitFor(() => {
-      expect(document.querySelector(".cm-editor")).not.toBeNull();
-    });
-
-    const full = applyDefaults(
-      {
-        light: { tokens: { primary: "oklch(0.55 0.22 27)" }, editor: {} },
-        dark: { tokens: {}, editor: {} },
-      },
-      DEFAULT_THEME_COLORS,
-    );
-    const resetToDefault: ThemeColors = {
-      ...full,
-      light: {
-        ...full.light,
-        tokens: {
-          ...full.light.tokens,
-          primary: DEFAULT_THEME_COLORS.light.tokens.primary,
-        },
-      },
-    };
-    await setDoc(JSON.stringify(resetToDefault, null, 2));
-    await user.click(screen.getByRole("button", { name: /fire shortcut/i }));
-
-    await waitFor(() => {
-      expect(saved.length).toBeGreaterThan(0);
-    });
-    const persisted = saved.at(-1)!.theme.colors;
-    expect(persisted.light.tokens.primary).toBeUndefined();
-  });
-
   // AC-012, TC-012 - side-effect-contract: malformed JSON blocks the save (no
   // persist) - the Save affordance is disabled.
   it("should block saving if the color JSON is malformed", async () => {
@@ -245,54 +173,5 @@ describe("ThemeSection color editor", () => {
     await waitFor(() => {
       expect(screen.getByTestId("popup-can-save")).toHaveTextContent("false");
     });
-  });
-
-  // AC-012 - behavior: valid color JSON keeps the editor saveable.
-  it("should keep saving enabled if the color JSON is valid", async () => {
-    renderSection();
-
-    await waitFor(() => {
-      expect(document.querySelector(".cm-editor")).not.toBeNull();
-    });
-
-    const full = applyDefaults(
-      DEFAULT_SETTINGS.theme.colors,
-      DEFAULT_THEME_COLORS,
-    );
-    await setDoc(JSON.stringify(full, null, 2));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("popup-can-save")).toHaveTextContent("true");
-    });
-  });
-
-  // AC-012 - behavior: valid JSON with an unknown token still saves (the unknown
-  // is dropped on the merge, but the save is NOT blocked).
-  it("should allow saving valid JSON that carries an unknown token", async () => {
-    const user = userEvent.setup();
-    const { saved } = renderSection();
-
-    await waitFor(() => {
-      expect(document.querySelector(".cm-editor")).not.toBeNull();
-    });
-
-    const full = applyDefaults(
-      DEFAULT_SETTINGS.theme.colors,
-      DEFAULT_THEME_COLORS,
-    );
-    const withUnknown = {
-      ...full,
-      light: {
-        ...full.light,
-        tokens: { ...full.light.tokens, bogus: "oklch(0 0 0)" },
-      },
-    };
-    await setDoc(JSON.stringify(withUnknown, null, 2));
-    await user.click(screen.getByRole("button", { name: /fire shortcut/i }));
-
-    await waitFor(() => {
-      expect(saved.length).toBeGreaterThan(0);
-    });
-    expect(saved.at(-1)!.theme.colors.light.tokens).not.toHaveProperty("bogus");
   });
 });

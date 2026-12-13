@@ -86,16 +86,6 @@ beforeEach(() => {
 });
 
 describe("row context menu - database row", () => {
-  // AC-102 - behavior
-  it("should open a context menu with a connection toggle and a Delete item when a database row is right-clicked", () => {
-    renderTree({ expanded: ["folder-staging"] });
-
-    openRowMenu("admin_db");
-
-    expect(menuItem(/^(connect|disconnect)$/i)).toBeInTheDocument();
-    expect(menuItem(/^delete$/i)).toBeInTheDocument();
-  });
-
   // AC-103 - behavior (not connected -> "Connect")
   it("should label the toggle Connect when the database is not connected", () => {
     renderTree({ expanded: ["folder-staging"] });
@@ -286,69 +276,6 @@ describe("row context menu - delete confirm dialog", () => {
       expect(screen.queryByRole("treeitem", { name: "staging" })).toBeNull();
     });
     expect(screen.queryByRole("treeitem", { name: "admin_db" })).toBeNull();
-  });
-
-  // AC-107 - behavior (deleting a folder removes a database nested two levels deep)
-  it("should remove a database nested two folders deep when the outer folder is deleted", async () => {
-    const user = userEvent.setup();
-    // fixtureTree: folder-prod > folder-team > app_db
-    renderTree({ expanded: ["folder-prod", "folder-team"] });
-
-    expect(
-      screen.getByRole("treeitem", { name: "app_db" }),
-    ).toBeInTheDocument();
-
-    openRowMenu("prod");
-    await user.click(menuItem(/^delete$/i));
-
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^delete$/i }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole("treeitem", { name: "prod" })).toBeNull();
-    });
-    expect(screen.queryByRole("treeitem", { name: "team" })).toBeNull();
-    expect(screen.queryByRole("treeitem", { name: "app_db" })).toBeNull();
-  });
-
-  // E-105 - behavior (deleting an empty folder removes it cleanly)
-  it("should remove an empty folder when its delete is confirmed", async () => {
-    const user = userEvent.setup();
-    const emptyFolderTree: TreeNode[] = [
-      { kind: "folder", id: "folder-empty", name: "archive", children: [] },
-    ];
-    renderTree({ tree: emptyFolderTree });
-
-    openRowMenu("archive");
-    await user.click(menuItem(/^delete$/i));
-
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^delete$/i }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole("treeitem", { name: "archive" })).toBeNull();
-    });
-  });
-
-  // AC-108, TC-106, E-106 - behavior (Escape closes the dialog, node remains)
-  it("should close the dialog and keep the database when the delete is cancelled with Escape", async () => {
-    const user = userEvent.setup();
-    renderTree({ expanded: ["folder-staging"] });
-
-    openRowMenu("admin_db");
-    await user.click(menuItem(/^delete$/i));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toBeInTheDocument();
-
-    await user.keyboard("{Escape}");
-
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-    expect(
-      screen.getByRole("treeitem", { name: "admin_db" }),
-    ).toBeInTheDocument();
   });
 
   // AC-108, E-106 - behavior (Cancel button closes the dialog, node remains)

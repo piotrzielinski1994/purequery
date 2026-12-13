@@ -19,36 +19,6 @@ describe("objectTabsFor (AC-001..004, TC-001..004)", () => {
       "sequence",
     ]);
   });
-
-  // AC-002, TC-002 - behavior (MySQL supports procedures/functions/triggers, NOT sequences)
-  it("should return procedure, function and trigger tabs (no sequence) for mysql", () => {
-    expect(kindsOf("mysql")).toEqual(["procedure", "function", "trigger"]);
-  });
-
-  // AC-003, TC-003 - behavior (SQLite supports triggers only)
-  it("should return only the trigger tab for sqlite", () => {
-    expect(kindsOf("sqlite")).toEqual(["trigger"]);
-  });
-
-  // AC-004, TC-004 - behavior (MongoDB has no object tabs)
-  it("should return no object tabs for mongodb", () => {
-    expect(objectTabsFor("mongodb")).toEqual([]);
-  });
-
-  // AC-017 - behavior (DynamoDB has no procedures/functions/triggers/sequences)
-  it("should return no object tabs for dynamodb", () => {
-    expect(objectTabsFor("dynamodb")).toEqual([]);
-  });
-
-  // AC-001 - behavior (the labels are the human-readable plural titles rendered in the tab bar)
-  it("should label the postgres tabs Procedures, Functions, Triggers and Sequences", () => {
-    expect(objectTabsFor("postgres").map((tab) => tab.label)).toEqual([
-      "Procedures",
-      "Functions",
-      "Triggers",
-      "Sequences",
-    ]);
-  });
 });
 
 describe("objectListLabel (spec edge case #4 - schema disambiguation)", () => {

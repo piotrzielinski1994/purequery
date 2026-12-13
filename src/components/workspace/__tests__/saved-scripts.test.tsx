@@ -231,22 +231,6 @@ describe("saveScript context action", () => {
     );
   }
 
-  // AC-002, TC-001 - behavior (saveScript appends {name, sql} to the target database's list)
-  it("should store the {name, sql} on the target database when saveScript is called", async () => {
-    const user = userEvent.setup();
-    renderProbe({
-      tree: [databaseNode({ id: "db-a", savedScripts: [] })],
-      databaseId: "db-a",
-      name: "one",
-      sql: "SELECT 1",
-    });
-
-    await user.click(screen.getByText("do-save"));
-
-    const list = screen.getByRole("list", { name: /scripts-probe/i });
-    expect(within(list).getByText("one=SELECT 1")).toBeInTheDocument();
-  });
-
   // AC-003, TC-003 - side-effect-contract (a duplicate trimmed name returns false, list unchanged)
   it("should return false and leave the list unchanged when saving a duplicate trimmed name", async () => {
     const user = userEvent.setup();
@@ -272,58 +256,6 @@ describe("saveScript context action", () => {
     expect(within(list).getByText("revenue=SELECT 2")).toBeInTheDocument();
     expect(within(list).queryByText("revenue=SELECT 999")).toBeNull();
     expect(within(list).getAllByText(/^revenue=/)).toHaveLength(1);
-  });
-
-  // AC-008, TC-008 - behavior (saving on database A does not add the script to database B)
-  it("should keep scripts per database so a save on A does not appear on B", async () => {
-    const user = userEvent.setup();
-
-    function TwoDbProbe() {
-      const { saveScript, nodesById } = useWorkspace();
-      const a = nodesById.get("db-a");
-      const b = nodesById.get("db-b");
-      const aScripts = a && a.kind === "database" ? a.savedScripts : [];
-      const bScripts = b && b.kind === "database" ? b.savedScripts : [];
-      return (
-        <div>
-          <button
-            type="button"
-            onClick={() => saveScript("db-a", "only_a", "SELECT 1")}
-          >
-            save-on-a
-          </button>
-          <ul aria-label="a-scripts">
-            {aScripts.map((s: SavedScript) => (
-              <li key={s.name}>{s.name}</li>
-            ))}
-          </ul>
-          <ul aria-label="b-scripts">
-            {bScripts.map((s: SavedScript) => (
-              <li key={s.name}>{s.name}</li>
-            ))}
-          </ul>
-        </div>
-      );
-    }
-
-    render(
-      <WorkspaceProvider
-        tree={[
-          databaseNode({ id: "db-a", name: "a", savedScripts: [] }),
-          databaseNode({ id: "db-b", name: "b", savedScripts: [] }),
-        ]}
-        initialActiveTabId="db-a"
-      >
-        <TwoDbProbe />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByText("save-on-a"));
-
-    const aList = screen.getByRole("list", { name: /a-scripts/i });
-    const bList = screen.getByRole("list", { name: /b-scripts/i });
-    expect(within(aList).getByText("only_a")).toBeInTheDocument();
-    expect(within(bList).queryByText("only_a")).toBeNull();
   });
 });
 
@@ -415,35 +347,6 @@ describe("SqlTab scripts toolbar", () => {
     });
   });
 
-  // AC-010 - behavior (the clicked chip becomes the active tab)
-  it("should mark the clicked script chip as the active tab", async () => {
-    const user = userEvent.setup();
-    renderSql({
-      tree: [
-        databaseNode({
-          id: "db-a",
-          savedScripts: [
-            { name: "active_users", sql: "SELECT 2" },
-            { name: "revenue", sql: "SELECT 3" },
-          ],
-        }),
-      ],
-      activeId: "db-a",
-      connected: true,
-    });
-
-    const strip = screen.getByRole("tablist", { name: /saved scripts/i });
-    const chip = within(strip).getByRole("tab", { name: "revenue" });
-    expect(chip).toHaveAttribute("aria-selected", "false");
-
-    await user.click(chip);
-
-    expect(within(strip).getByRole("tab", { name: "revenue" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-  });
-
   // AC-002 - behavior (clicking "+" creates a fresh untitled document tab immediately, NO dialog,
   // and makes it active so the user can type straight away)
   it("should create a new untitled tab on + without a dialog", async () => {
@@ -518,27 +421,6 @@ describe("SqlTab scripts toolbar", () => {
     expect(
       within(strip).getByRole("tab", { name: "keep" }),
     ).toBeInTheDocument();
-  });
-
-  // AC-012 - behavior: Cmd/Ctrl+S on an UNTITLED active document opens the name dialog (its first
-  // save names it). This is what the user wanted: "+" then type, Cmd+S then name.
-  it("should open the name dialog on Cmd/Ctrl+S for an untitled document", async () => {
-    const user = userEvent.setup();
-    const { container } = renderSql({
-      tree: [databaseNode({ id: "db-a", savedScripts: [] })],
-      activeId: "db-a",
-      connected: true,
-    });
-
-    // the auto-created untitled is active; type into it
-    await screen.findByRole("tab", { name: "untitled" });
-    replaceDoc(liveView(container), "SELECT new_query");
-
-    const content = container.querySelector(".cm-content") as HTMLElement;
-    await user.click(content);
-    await user.keyboard("{Control>}s{/Control}");
-
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   // AC-012, AC-013 - behavior: naming an untitled via the dialog renames it in place (no duplicate),

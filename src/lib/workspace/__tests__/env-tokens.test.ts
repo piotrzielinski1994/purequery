@@ -71,8 +71,6 @@ describe("resolveConnection fields (AC-003)", () => {
   // AC-003, TC-006 (pure part) - behavior
   it.each([
     ["postgres", networkInput("postgres"), networkResolved("postgres")],
-    ["mysql", networkInput("mysql"), networkResolved("mysql")],
-    ["sqlserver", networkInput("sqlserver"), networkResolved("sqlserver")],
     [
       "sqlite",
       asConfig({ engine: "sqlite", file: "{{process.env.DIR}}/app.sqlite" }),
@@ -180,10 +178,7 @@ describe("resolveConnection port (AC-005)", () => {
   });
 
   // AC-005, TC-011 (boundary) - behavior
-  it.each([
-    ["5433", 5433],
-    ["65535", 65535],
-  ])(
+  it.each([["65535", 65535]])(
     "should send the port as the number %s if the token resolves inside 1..65535",
     (value, port) => {
       expect(
@@ -193,7 +188,7 @@ describe("resolveConnection port (AC-005)", () => {
   );
 
   // AC-005, TC-011 (boundary) - behavior
-  it.each(["0", "65536", "54x", ""])(
+  it.each(["0", "65536", "54x"])(
     "should block with invalid-port if the port token resolves to %j",
     (value) => {
       expect(

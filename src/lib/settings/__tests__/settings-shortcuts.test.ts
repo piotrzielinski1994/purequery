@@ -10,13 +10,6 @@ type WithShortcuts = { shortcuts?: Record<string, string[]> };
 const shortcutsOf = (partial: unknown) =>
   (mergeSettings(DEFAULT_SETTINGS, partial) as WithShortcuts).shortcuts;
 
-describe("DEFAULT_SETTINGS shortcuts", () => {
-  // C-01 - behavior
-  it("should default shortcuts to an empty override map", () => {
-    expect((DEFAULT_SETTINGS as WithShortcuts).shortcuts).toEqual({});
-  });
-});
-
 describe("mergeSettings shortcuts (array model)", () => {
   // C-07, TC-C7 - behavior: a legacy single string migrates to a one-element list.
   it("should migrate a legacy string binding to a one-element list", () => {

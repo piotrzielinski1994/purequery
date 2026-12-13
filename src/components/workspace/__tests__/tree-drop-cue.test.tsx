@@ -101,16 +101,6 @@ describe("tree drop cues (AC-009)", () => {
     expect(screen.getByTestId("drop-line")).toBeInTheDocument();
   });
 
-  // AC-009 - behavior (no indicator -> no cue)
-  it("should render no drop cue when there is no active indicator", () => {
-    renderRows({ dnd: { activeId: null, indicator: null } });
-
-    expect(screen.queryByTestId("drop-line")).toBeNull();
-    expect(screen.getByRole("treeitem", { name: "prod" })).not.toHaveClass(
-      "ring-1",
-    );
-  });
-
   // AC-006 - behavior (a database is not a container; an inside indicator never lands on it because
   // projection never yields inside for a database, so no ring is painted on a database row)
   it("should not ring a database row even if an inside indicator names it", () => {

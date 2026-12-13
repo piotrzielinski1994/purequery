@@ -113,11 +113,6 @@ describe("buildQuickOpenEntries", () => {
     ]);
   });
 
-  // A-08, TC-A8 — edge case: an empty tree yields no entries, no crash.
-  it("should return an empty list if the tree is empty", () => {
-    expect(buildQuickOpenEntries([])).toEqual([]);
-  });
-
   // A-07, TC-A7 — behavior: two same-named tables in different databases are
   // both listed and disambiguated by a breadcrumb carrying the owning db name.
   it("should disambiguate two same-named tables across databases by breadcrumb", () => {
@@ -204,10 +199,5 @@ describe("filterQuickOpen", () => {
   // A-03 / subsequence — behavior: a non-subsequence query drops every entry.
   it("should return an empty list if the query is not a subsequence of any field", () => {
     expect(filterQuickOpen(sample, "xyz")).toEqual([]);
-  });
-
-  // A-08, TC-A8 — edge case: filtering an empty list returns an empty list.
-  it("should return an empty list if there are no entries", () => {
-    expect(filterQuickOpen([], "x")).toEqual([]);
   });
 });

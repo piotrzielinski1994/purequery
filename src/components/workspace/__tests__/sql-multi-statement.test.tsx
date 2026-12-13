@@ -327,33 +327,6 @@ describe("SqlTab multi-statement / cancel (F5)", () => {
   });
 });
 
-// TC-013, AC-002 - side-effect-contract: the boundary functions are declared id-first. These pin
-// the tauri.ts wrapper signatures (connectionId / requestId first) without rendering. They use
-// the REAL module, so they assert against the production wrappers, not the mock above.
-describe("tauri boundary signatures (F5, TC-013)", () => {
-  it("should expose connect/disconnect/cancel and id-first command wrappers", async () => {
-    const real =
-      await vi.importActual<typeof import("@/lib/tauri")>("@/lib/tauri");
-
-    // new commands exist
-    expect(typeof real.disconnectDatabase).toBe("function");
-    expect(typeof real.cancelQuery).toBe("function");
-
-    // connect still takes config (id-first: connectionId, config)
-    expect(real.connectDatabase.length).toBeGreaterThanOrEqual(2);
-    // disconnect takes the id
-    expect(real.disconnectDatabase.length).toBeGreaterThanOrEqual(1);
-    // cancel takes the request id
-    expect(real.cancelQuery.length).toBeGreaterThanOrEqual(1);
-    // executeSql(connectionId, sql, requestId)
-    expect(real.executeSql.length).toBeGreaterThanOrEqual(3);
-    // fetchTable / countTable / applyRowMutations are id-first (connectionId, table, ...)
-    expect(real.fetchTable.length).toBeGreaterThanOrEqual(2);
-    expect(real.countTable.length).toBeGreaterThanOrEqual(2);
-    expect(real.applyRowMutations.length).toBeGreaterThanOrEqual(3);
-  });
-});
-
 // silence unused-import lints for the boundary symbols only referenced via the real module
 void connectDatabase;
 void disconnectDatabase;

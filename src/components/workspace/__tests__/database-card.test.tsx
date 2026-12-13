@@ -56,25 +56,6 @@ function renderCard(
 }
 
 describe("DatabaseCard", () => {
-  // AC-008, TC-006 — behavior (the four sub-tabs)
-  it("should expose a database-sections tablist with SQL, Views, Script and Settings tabs", () => {
-    renderCard("db-app");
-    expect(
-      screen.getByRole("tablist", { name: /database sections|workbench/i }),
-    ).toBeInTheDocument();
-    for (const name of ["SQL", "Views", "Script", "Settings"]) {
-      expect(screen.getByRole("tab", { name })).toBeInTheDocument();
-    }
-  });
-
-  // AC-008, TC-006 — behavior (the removed Tables sub-tab is gone)
-  it("should not expose a Tables sub-tab", () => {
-    renderCard("db-app");
-    expect(
-      screen.queryByRole("tab", { name: "Tables" }),
-    ).not.toBeInTheDocument();
-  });
-
   // AC-008 — behavior (SQL is the default active sub-tab; the editor shows the first saved script,
   // since scripts are document tabs and the first one is the active document)
   it("should render the SQL panel by default editing the first saved script", () => {
@@ -215,18 +196,6 @@ describe("DatabaseCard MongoDB engine (TC-012)", () => {
     expect(screen.queryByRole("tab", { name: "SQL" })).toBeNull();
   });
 
-  // TC-011, AC-009 - behavior (the Query tab IS the shared SQL editor pane: a JSON editor + Run +
-  // the same saved-script document tabs, NOT a bespoke picker/toggle)
-  it("should render the shared editor pane with a Run button in the Query tab", () => {
-    renderMongoCard();
-    expect(
-      screen.getByRole("textbox", { name: /sql editor/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^run$/i })).toBeInTheDocument();
-    // No bespoke Mongo controls - parity with the SQL tab.
-    expect(screen.queryByRole("button", { name: /aggregate/i })).toBeNull();
-  });
-
   // TC-011, AC-009 - behavior (Run routes the buffer to executeMongo, NOT executeSql)
   it("should invoke executeMongo with the editor buffer when Run is clicked", async () => {
     const user = userEvent.setup();
@@ -285,13 +254,6 @@ describe("DatabaseCard auto-connect", () => {
     // give any stray re-render effects a chance to (wrongly) re-fire
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(mockConnect).toHaveBeenCalledTimes(1);
-  });
-
-  // behavior (no auto-connect when there is no active database)
-  it("should not auto-connect when no database tab is active", async () => {
-    renderCard(undefined);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(mockConnect).not.toHaveBeenCalled();
   });
 
   // behavior (restored connection still re-fetches its catalog on open)

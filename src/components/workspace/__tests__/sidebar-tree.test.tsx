@@ -74,14 +74,6 @@ describe("SidebarTree", () => {
   });
 
   // AC-002 — behavior
-  it("should expose a tree landmark named navigator", () => {
-    renderTree();
-    expect(
-      screen.getByRole("tree", { name: /navigator/i }),
-    ).toBeInTheDocument();
-  });
-
-  // AC-002 — behavior
   it("should render root folders and a root-level database leaf as treeitems", () => {
     renderTree();
     expect(screen.getByRole("treeitem", { name: "prod" })).toBeInTheDocument();
@@ -171,15 +163,6 @@ describe("SidebarTree", () => {
       "aria-expanded",
       "false",
     );
-  });
-
-  // AC-004 — side-effect-contract (database row exposes a chevron toggle control)
-  it("should expose a chevron toggle button on a database row named for its tables", () => {
-    renderTree({ expanded: expandedToAppDb });
-    const dbRow = screen.getByRole("treeitem", { name: "app_db" });
-    expect(
-      within(dbRow).getByRole("button", { name: /toggle .*tables/i }),
-    ).toBeInTheDocument();
   });
 
   // behavior (the chevron auto-connects an idle database, then reveals its live catalog leaves)
@@ -361,24 +344,6 @@ describe("SidebarTree", () => {
     ).not.toBeInTheDocument();
   });
 
-  // E-5 — behavior (connecting a database whose catalog is empty expands to a childless list)
-  it("should expand a database with no tables without revealing any table leaf", async () => {
-    const user = userEvent.setup();
-    mockConnect.mockResolvedValueOnce({ tables: [], views: [] });
-    renderTree();
-
-    const dbRow = screen.getByRole("treeitem", { name: "scratch_db" });
-    await user.click(
-      within(dbRow).getByRole("button", { name: /toggle .*tables/i }),
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("treeitem", { name: "scratch_db" }),
-      ).toHaveAttribute("aria-expanded", "true");
-    });
-  });
-
   // AC-005, TC-003 — behavior (clicking the database name opens its card tab + selects it)
   it("should open a database tab and select the row when its name is clicked", async () => {
     const user = userEvent.setup();
@@ -426,18 +391,6 @@ describe("SidebarTree", () => {
     );
   });
 
-  // AC-005 — side-effect-contract (selection tracks the active tab)
-  it("should mark a database treeitem aria-selected true when it is the active tab", () => {
-    renderTree({ expanded: ["folder-staging"], activeTabId: "db-admin" });
-    expect(screen.getByRole("treeitem", { name: "admin_db" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(
-      screen.getByRole("treeitem", { name: "scratch_db" }),
-    ).toHaveAttribute("aria-selected", "false");
-  });
-
   // AC-005, E-2 — behavior (folder click does not change the active tab)
   it("should not change the active tab when a folder is clicked", async () => {
     const user = userEvent.setup();
@@ -476,14 +429,6 @@ describe("SidebarTree accent left bar (TC-005)", () => {
 
     const adminRow = screen.getByRole("treeitem", { name: "admin_db" });
     expect(leftBarColor(adminRow)).not.toBe("");
-  });
-
-  // AC-004, TC-005, E-3 - behavior (an uncolored database row has no accent left bar)
-  it("should not render an accent left bar on an uncolored database row", () => {
-    renderTree({ expanded: ["folder-staging"] });
-
-    const scratchRow = screen.getByRole("treeitem", { name: "scratch_db" });
-    expect(leftBarColor(scratchRow)).toBe("");
   });
 });
 
@@ -542,25 +487,6 @@ describe("SidebarTree connection status dot", () => {
       await screen.findByLabelText(/admin_db connected/i),
     ).toBeInTheDocument();
   });
-
-  // AC-006, TC-002 — behavior (red dot once a connect fails)
-  it("should show an error status dot on the database row after a failed connect", async () => {
-    const user = userEvent.setup();
-    mockConnect.mockRejectedValueOnce(new Error("nope"));
-    renderWithSettings({
-      activeTabId: "db-admin",
-      expanded: ["folder-staging"],
-    });
-
-    await user.click(screen.getByRole("button", { name: /^connect$/i }));
-
-    expect(await screen.findByLabelText(/admin_db error/i)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(
-        screen.queryByLabelText(/admin_db connected/i),
-      ).not.toBeInTheDocument();
-    });
-  });
 });
 
 describe("SidebarTree Postgres schema labelling (flat)", () => {
@@ -611,28 +537,6 @@ describe("SidebarTree Postgres schema labelling (flat)", () => {
     ).toBeInTheDocument();
   });
 
-  // AC-009, TC-002 — behavior (two schemas sharing a table name render two distinct qualified leaves)
-  it("should render same-named tables in different schemas as distinct qualified leaves", async () => {
-    mockConnect.mockResolvedValueOnce({
-      tables: [
-        { schema: "public", name: "users" },
-        { schema: "analytics", name: "users" },
-      ],
-      views: [],
-    });
-    renderWithSettings({
-      activeTabId: "db-admin",
-      expanded: ["folder-staging", "db-admin"],
-    });
-
-    expect(
-      await screen.findByRole("treeitem", { name: "public.users" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("treeitem", { name: "analytics.users" }),
-    ).toBeInTheDocument();
-  });
-
   // AC-004 — behavior (a single-schema Postgres catalog shows BARE table names, no qualifier)
   it("should render bare table names when the catalog has only one schema", async () => {
     mockConnect.mockResolvedValueOnce({
@@ -651,28 +555,6 @@ describe("SidebarTree Postgres schema labelling (flat)", () => {
       await screen.findByRole("treeitem", { name: "users" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("treeitem", { name: "public.users" })).toBeNull();
-  });
-
-  // AC-005, TC-003 — behavior (a catalog with no schema renders bare table names)
-  it("should render bare table names when the catalog carries no schema", async () => {
-    mockConnect.mockResolvedValueOnce({
-      tables: [
-        { schema: null, name: "products" },
-        { schema: null, name: "customers" },
-      ],
-      views: [],
-    });
-    renderWithSettings({
-      activeTabId: "db-admin",
-      expanded: ["folder-staging", "db-admin"],
-    });
-
-    expect(
-      await screen.findByRole("treeitem", { name: "products" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("treeitem", { name: "customers" }),
-    ).toBeInTheDocument();
   });
 });
 

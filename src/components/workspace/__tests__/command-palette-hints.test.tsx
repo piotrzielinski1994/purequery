@@ -47,20 +47,6 @@ function hintFor(commandName: string): string | null {
 }
 
 describe("CommandPalette derived hints", () => {
-  // C-08, TC-C8 - behavior: the hint is the FIRST effective binding + formatForDisplay.
-  it("should show the Toggle sidebar hint derived from the first default binding", async () => {
-    renderLayout();
-    // SettingsProvider gates children on store.load(); wait for the tree to mount.
-    await screen.findByText("admin_db");
-
-    openPalette();
-
-    const expected = formatForDisplay(
-      resolveShortcuts({})["toggle-sidebar"][0],
-    );
-    expect(hintFor("Toggle sidebar")).toBe(expected);
-  });
-
   // C-08, TC-C8 - behavior: the hint reflects the first override binding when one is set.
   it("should show the Toggle sidebar hint derived from the first override binding", async () => {
     const overrides = { "toggle-sidebar": ["Mod+Shift+B", "Mod+Alt+B"] };

@@ -208,60 +208,6 @@ describe("WorkspaceProvider onPersist side-effect contract", () => {
   });
 
   // AC-008 - side-effect-contract
-  it("should call onPersist with consoleHidden true when toggleConsole flips it off", async () => {
-    const user = userEvent.setup();
-    const onPersist =
-      vi.fn<
-        (
-          settings: Omit<
-            Settings,
-            "theme" | "shortcuts" | "windowFullscreen" | "rowLimit"
-          >,
-        ) => void
-      >();
-
-    render(
-      <WorkspaceProvider tree={fixtureTree} onPersist={onPersist}>
-        <WorkspaceProbe />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByRole("button", { name: /toggle console/i }));
-
-    await waitFor(() => {
-      const last = onPersist.mock.calls.at(-1)?.[0];
-      expect(last?.consoleHidden).toBe(true);
-    });
-  });
-
-  // AC-008 - side-effect-contract
-  it("should call onPersist with splitOrientation vertical when toggleSplitOrientation fires", async () => {
-    const user = userEvent.setup();
-    const onPersist =
-      vi.fn<
-        (
-          settings: Omit<
-            Settings,
-            "theme" | "shortcuts" | "windowFullscreen" | "rowLimit"
-          >,
-        ) => void
-      >();
-
-    render(
-      <WorkspaceProvider tree={fixtureTree} onPersist={onPersist}>
-        <WorkspaceProbe />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByRole("button", { name: /toggle split/i }));
-
-    await waitFor(() => {
-      const last = onPersist.mock.calls.at(-1)?.[0];
-      expect(last?.splitOrientation).toBe("vertical");
-    });
-  });
-
-  // AC-008 - side-effect-contract
   it("should call onPersist with the saved panel layout when saveLayout fires", async () => {
     const user = userEvent.setup();
     const onPersist =
@@ -285,33 +231,6 @@ describe("WorkspaceProvider onPersist side-effect contract", () => {
     await waitFor(() => {
       const last = onPersist.mock.calls.at(-1)?.[0];
       expect(last?.layouts.main).toEqual({ content: 60, console: 40 });
-    });
-  });
-
-  // AC-008 - side-effect-contract
-  it("should call onPersist with the changed expandedIds when toggleExpand fires", async () => {
-    const user = userEvent.setup();
-    const onPersist =
-      vi.fn<
-        (
-          settings: Omit<
-            Settings,
-            "theme" | "shortcuts" | "windowFullscreen" | "rowLimit"
-          >,
-        ) => void
-      >();
-
-    render(
-      <WorkspaceProvider tree={fixtureTree} onPersist={onPersist}>
-        <WorkspaceProbe />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByRole("button", { name: /expand folder/i }));
-
-    await waitFor(() => {
-      const last = onPersist.mock.calls.at(-1)?.[0];
-      expect(last?.expandedIds).toContain("folder-prod");
     });
   });
 

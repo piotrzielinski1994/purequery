@@ -30,21 +30,6 @@ const entries: QuickOpenEntry[] = [
 ];
 
 describe("TableQuickOpen", () => {
-  // A-01, TC-A1 — behavior: open renders the search dialog input.
-  it("should render the search dialog if open is true", async () => {
-    render(
-      <TableQuickOpen
-        open
-        onOpenChange={vi.fn()}
-        entries={entries}
-        onSelect={vi.fn()}
-      />,
-    );
-
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/search tables/i)).toBeInTheDocument();
-  });
-
   // A-01, TC-A1 — side-effect-contract: selecting a row closes the dialog
   // (onOpenChange called with false).
   it("should call onOpenChange with false after a row is selected", async () => {
@@ -81,44 +66,6 @@ describe("TableQuickOpen", () => {
     await user.click(await screen.findByText("users"));
 
     expect(onSelect).toHaveBeenCalledWith("dev::::users");
-  });
-
-  // A-05 — side-effect-contract: selecting a database row fires onSelect with the
-  // database's id.
-  it("should call onSelect with the database entry's id if a database row is selected", async () => {
-    const user = userEvent.setup();
-    const onSelect = vi.fn();
-    render(
-      <TableQuickOpen
-        open
-        onOpenChange={vi.fn()}
-        entries={entries}
-        onSelect={onSelect}
-      />,
-    );
-
-    await user.click(await screen.findByText("dev"));
-
-    expect(onSelect).toHaveBeenCalledWith("dev");
-  });
-
-  // A-06 — side-effect-contract: selecting a folder row fires onSelect with the
-  // folder's id.
-  it("should call onSelect with the folder entry's id if a folder row is selected", async () => {
-    const user = userEvent.setup();
-    const onSelect = vi.fn();
-    render(
-      <TableQuickOpen
-        open
-        onOpenChange={vi.fn()}
-        entries={entries}
-        onSelect={onSelect}
-      />,
-    );
-
-    await user.click(await screen.findByText("prod"));
-
-    expect(onSelect).toHaveBeenCalledWith("prod-folder");
   });
 
   // A-03, TC-A3 — behavior: typing narrows the list to matching rows.

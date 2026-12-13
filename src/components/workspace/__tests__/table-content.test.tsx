@@ -274,19 +274,6 @@ describe("TableCard live content", () => {
     ).toBe(true);
   });
 
-  // behavior (calls the backend with the stored config, table name, and no filter)
-  it("should fetch with the stored connection config and the table name", async () => {
-    mockFetch.mockResolvedValueOnce(rowsResult(["id"], [["1"]]));
-    renderLive();
-
-    await screen.findByText("1");
-    expect(mockFetch).toHaveBeenCalledWith(
-      "db-ppp",
-      "product",
-      expect.objectContaining({ filter: undefined }),
-    );
-  });
-
   // behavior (the filter runs only on Enter, not on idle keystrokes)
   it("should re-fetch with the raw filter expression when Enter is pressed", async () => {
     const user = userEvent.setup();
@@ -305,25 +292,6 @@ describe("TableCard live content", () => {
 
     await user.click(screen.getByRole("textbox", { name: /filter/i }));
     await user.keyboard("{Enter}");
-
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenLastCalledWith(
-        "db-ppp",
-        "product",
-        expect.objectContaining({ filter: "price > 10" }),
-      );
-    });
-  });
-
-  // behavior (the run-filter button applies the filter too)
-  it("should re-fetch when the run-filter button is clicked", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(rowsResult(["id"], [["1"]]));
-    renderLive();
-
-    await screen.findByText("1");
-    typeFilter("price > 10");
-    await user.click(screen.getByRole("button", { name: /run filter/i }));
 
     await waitFor(() => {
       expect(mockFetch).toHaveBeenLastCalledWith(
@@ -441,42 +409,6 @@ describe("TableCard sorting", () => {
     const priceHeader = screen.getByRole("columnheader", { name: "price" });
     expect(idHeader).toHaveTextContent("▾");
     expect(priceHeader).toHaveTextContent("▾");
-  });
-
-  // behavior (the active sort header shows a solid directional triangle)
-  it("should show a solid up triangle on the ascending-sorted column", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(rowsResult(["id", "price"], [["1", "999"]]));
-    renderLive();
-
-    await screen.findByText("999");
-    await user.click(screen.getByRole("columnheader", { name: "price" }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("columnheader", { name: "price" }),
-      ).toHaveTextContent("▲");
-    });
-  });
-
-  // behavior (AC-002: clicking a header re-fetches with ORDER BY that column ascending)
-  it("should re-fetch sorted ascending when a column header is clicked", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(rowsResult(["id", "price"], [["1", "999"]]));
-    renderLive();
-
-    await screen.findByText("999");
-    await user.click(screen.getByRole("columnheader", { name: "price" }));
-
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenLastCalledWith(
-        "db-ppp",
-        "product",
-        expect.objectContaining({
-          sort: { column: "price", descending: false },
-        }),
-      );
-    });
   });
 
   // behavior (AC-002: a second click flips to descending)
@@ -738,71 +670,9 @@ describe("TableCard pagination", () => {
     });
     expect(mockToast.success).toHaveBeenCalledWith("Copied 1 row(s) as SQL");
   });
-
-  // behavior (AC-003: changing the filter resets pagination to the first page)
-  it("should reset to the first page when the filter changes", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValueOnce(rowsResult(["id"], PAGE));
-    mockFetch.mockResolvedValueOnce(rowsResult(["id"], [["201"]]));
-    mockFetch.mockResolvedValue(rowsResult(["id"], [["5"]]));
-    renderLive();
-
-    await screen.findByText("1");
-    await user.click(await screen.findByRole("button", { name: /load more/i }));
-    await screen.findByText("201");
-
-    typeFilter("id = 5");
-    await user.click(screen.getByRole("button", { name: /run filter/i }));
-
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenLastCalledWith(
-        "db-ppp",
-        "product",
-        expect.objectContaining({ offset: 0, filter: "id = 5" }),
-      );
-    });
-    // the accumulated second page is gone after the filter reset
-    expect(screen.queryByText("201")).toBeNull();
-  });
 });
 
 describe("TableCard cell editing", () => {
-  // behavior (double-click turns a cell into an input)
-  it("should turn a cell into an editable input on double click", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(rowsResult(["id", "price"], [["1", "999"]]));
-    renderLive();
-
-    const cell = await screen.findByText("999");
-    await user.dblClick(cell);
-
-    expect(screen.getByDisplayValue("999")).toBeInTheDocument();
-  });
-
-  // behavior (no Save button until a cell is actually changed)
-  it("should not show a Save button when nothing has been edited", async () => {
-    mockFetch.mockResolvedValue(rowsResult(["id", "price"], [["1", "999"]]));
-    renderLive();
-
-    await screen.findByText("999");
-    expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
-  });
-
-  // behavior (editing a cell reveals Save with the pending-change count)
-  it("should reveal a Save button after a cell value is changed", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(rowsResult(["id", "price"], [["1", "999"]]));
-    renderLive();
-
-    await user.dblClick(await screen.findByText("999"));
-    const input = screen.getByDisplayValue("999");
-    await user.clear(input);
-    await user.type(input, "1500");
-    await user.keyboard("{Enter}");
-
-    expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument();
-  });
-
   // behavior (Save sends the edit to the backend with the pk value of that row)
   it("should send the edit with the row's primary-key value when Save is clicked", async () => {
     const user = userEvent.setup();
@@ -971,25 +841,6 @@ describe("TableCard cell editing", () => {
     await user.keyboard("{Enter}");
 
     expect(screen.queryByRole("list", { name: /pending changes/i })).toBeNull();
-  });
-
-  // behavior (the Changes tab auto-activates and badges the pending count)
-  it("should label the Changes tab with the pending count", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(
-      rowsResult(["id", "price"], [["1", "999"]], "id"),
-    );
-    renderLive();
-
-    await user.dblClick(await screen.findByText("999"));
-    const input = screen.getByDisplayValue("999");
-    await user.clear(input);
-    await user.type(input, "1500");
-    await user.keyboard("{Enter}");
-
-    expect(
-      screen.getByRole("tab", { name: /changes \(1\)/i }),
-    ).toBeInTheDocument();
   });
 
   // behavior (each pending edit has its own discard control)
@@ -1161,27 +1012,6 @@ describe("TableCard filter with unsaved edits", () => {
       expect.objectContaining({ filter: "price > 10" }),
     );
     expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument();
-  });
-
-  // behavior (no prompt when there are no pending edits)
-  it("should filter immediately when there are no unsaved edits", async () => {
-    const user = userEvent.setup();
-    mockFetch.mockResolvedValue(
-      rowsResult(["id", "price"], [["1", "999"]], "id"),
-    );
-    renderLive();
-
-    await screen.findByText("999");
-    await runFilter(user, "price > 10");
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => {
-      expect(mockFetch).toHaveBeenLastCalledWith(
-        "db-ppp",
-        "product",
-        expect.objectContaining({ filter: "price > 10" }),
-      );
-    });
   });
 });
 

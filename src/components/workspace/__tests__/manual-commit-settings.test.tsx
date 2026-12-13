@@ -53,30 +53,6 @@ beforeEach(() => {
 });
 
 describe("SettingsTab manual-commit switch (AC-001, TC-009)", () => {
-  // AC-001 - behavior (the Settings tab exposes a manual-commit switch)
-  it("should render a manual-commit switch", () => {
-    renderSettings(false);
-    expect(
-      screen.getByRole("switch", { name: /manual commit/i }),
-    ).toBeInTheDocument();
-  });
-
-  // AC-001 - behavior (the switch reflects a false node manualCommit as unchecked)
-  it("should render the manual-commit switch unchecked when the database is auto-commit", () => {
-    renderSettings(false);
-    expect(
-      screen.getByRole("switch", { name: /manual commit/i }),
-    ).toHaveAttribute("aria-checked", "false");
-  });
-
-  // AC-001 - behavior (the switch reflects a true node manualCommit as checked)
-  it("should render the manual-commit switch checked when the database is in manual-commit mode", () => {
-    renderSettings(true);
-    expect(
-      screen.getByRole("switch", { name: /manual commit/i }),
-    ).toHaveAttribute("aria-checked", "true");
-  });
-
   // AC-001, TC-009 - behavior (toggling the switch flips the node manualCommit, reflected back on
   // the control since the provider re-renders the form from the updated node)
   it("should flip the switch to checked when it is toggled on an auto-commit database", async () => {

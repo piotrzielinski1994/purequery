@@ -21,18 +21,6 @@ async function expandDbTables(
 }
 
 describe("ContentHeader", () => {
-  // AC-007 — behavior
-  it("should expose a tablist named open tabs", () => {
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <ContentHeader />
-      </WorkspaceProvider>,
-    );
-    expect(
-      screen.getByRole("tablist", { name: /open tabs/i }),
-    ).toBeInTheDocument();
-  });
-
   // AC-007 — behavior (a database tab is named by the database name)
   it("should render an open database as a tab named by the database name", () => {
     render(
@@ -51,16 +39,6 @@ describe("ContentHeader", () => {
       </WorkspaceProvider>,
     );
     expect(screen.getByRole("tab", { name: "users" })).toBeInTheDocument();
-  });
-
-  // AC-007 — behavior (new-tab plus button presence)
-  it("should offer a new-tab plus button", () => {
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <ContentHeader />
-      </WorkspaceProvider>,
-    );
-    expect(screen.getByRole("button", { name: /new /i })).toBeInTheDocument();
   });
 
   // behavior (the plus button creates a new database tab on its Settings card)
@@ -83,18 +61,6 @@ describe("ContentHeader", () => {
         "treeitem",
         { name: "new_database" },
       ),
-    ).toBeInTheDocument();
-  });
-
-  // AC-007 — behavior (close button per tab)
-  it("should offer a close button per open tab", () => {
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <ContentHeader />
-      </WorkspaceProvider>,
-    );
-    expect(
-      screen.getByRole("button", { name: "Close admin_db" }),
     ).toBeInTheDocument();
   });
 

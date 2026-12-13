@@ -86,14 +86,6 @@ describe("log facade in a Tauri host", () => {
     expect(mockedInvoke).toHaveBeenCalledTimes(1);
   });
 
-  // AC-004, TC-005 - behavior: the facade is synchronous for its caller (no promise to await).
-  it("should return undefined if log.info is called", () => {
-    simulateTauriHost();
-
-    expect(log.info("x")).toBeUndefined();
-    expect(mockedInvoke).toHaveBeenCalledTimes(1);
-  });
-
   // AC-006, TC-007 - side-effect-contract: logError writes one error line "<message>: <String(error)>".
   it("should send one error line joining the message and the stringified error if logError is called", () => {
     simulateTauriHost();

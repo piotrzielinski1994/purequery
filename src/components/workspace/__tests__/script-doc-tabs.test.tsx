@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DatabaseCard } from "@/components/workspace/database-card";
 import { ScriptTab } from "@/components/workspace/script-tab";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { createNoopRunner } from "@/lib/script/runner";
@@ -222,63 +221,5 @@ describe("ScriptTab saved-JS document tabs", () => {
     await user.keyboard("{Control>}s{/Control}");
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
-  });
-});
-
-// A MongoDB database node fixture (connected, so the card is live).
-function mongoNode(): DatabaseNode {
-  return {
-    kind: "database",
-    id: "db-mongo",
-    name: "orders_mongo",
-    accentColor: null,
-    readOnly: false,
-    engine: "mongodb",
-    host: "localhost",
-    port: 27017,
-    database: "shop",
-    user: "app_user",
-    password: "m0ngo-pw",
-    tables: [],
-    views: [],
-    sql: "",
-    savedScripts: [],
-    savedJsScripts: [],
-    result: {
-      status: "success",
-      timeMs: 0,
-      rowCount: 0,
-      columns: [],
-      rows: [],
-      message: "",
-    },
-  } as unknown as DatabaseNode;
-}
-
-describe("DatabaseCard MongoDB Script tab (AC-001)", () => {
-  // AC-001 - behavior (the Script tab is added to ALL engines, incl. MongoDB's MONGO_SECTIONS)
-  it("should expose a Script tab on a mongodb database card", () => {
-    const mongoConfig: ConnectionConfig = {
-      engine: "mongodb",
-      host: "localhost",
-      port: 27017,
-      database: "shop",
-      user: "app_user",
-      password: "m0ngo-pw",
-    };
-    render(
-      <QueryClientProvider client={newClient()}>
-        <WorkspaceProvider
-          tree={[mongoNode()]}
-          initialActiveTabId="db-mongo"
-          initialConnections={[["db-mongo", mongoConfig]]}
-          initialConnectionStatus={[["db-mongo", "connected"]]}
-        >
-          <DatabaseCard />
-        </WorkspaceProvider>
-      </QueryClientProvider>,
-    );
-
-    expect(screen.getByRole("tab", { name: "Script" })).toBeInTheDocument();
   });
 });

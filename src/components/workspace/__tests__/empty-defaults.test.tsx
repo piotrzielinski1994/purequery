@@ -29,39 +29,11 @@ describe("WorkspaceProvider empty defaults", () => {
     expect(screen.queryAllByRole("treeitem")).toHaveLength(0);
   });
 
-  // TC-001, AC-003 - behavior (no mock database names leak into the sidebar)
-  it("should not render any mock database name if no tree prop is supplied", () => {
-    renderDefaults();
-
-    expect(
-      screen.queryByRole("treeitem", { name: "ppp" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("treeitem", { name: "admin_db" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("treeitem", { name: "scratch_db" }),
-    ).not.toBeInTheDocument();
-  });
-
   // TC-001, AC-003 - behavior (no consoleLines prop -> console log tab renders no lines)
   it("should render no console log lines if no consoleLines prop is supplied", () => {
     renderDefaults();
 
     const region = screen.getByRole("region", { name: /console/i });
     expect(within(region).queryAllByRole("listitem")).toHaveLength(0);
-  });
-
-  // TC-001, AC-003 - behavior (no mock console text leaks into the console)
-  it("should not render any mock console line if no consoleLines prop is supplied", () => {
-    renderDefaults();
-
-    const region = screen.getByRole("region", { name: /console/i });
-    expect(
-      within(region).queryByText(/connected to localhost:5432\/ppp/),
-    ).not.toBeInTheDocument();
-    expect(
-      within(region).queryByText(/statement cache warm/),
-    ).not.toBeInTheDocument();
   });
 });

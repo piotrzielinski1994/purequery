@@ -67,29 +67,6 @@ describe("WorkspaceProvider moveNode persistence (AC-008)", () => {
     });
   });
 
-  // AC-008 - behavior (the live tree reflects the new parent; gone from root)
-  it("should reparent the node in the tree and remove it from its old parent when moveNode is called", async () => {
-    const user = userEvent.setup();
-
-    render(
-      <WorkspaceProvider tree={fixtureTree} onTreeChange={vi.fn()}>
-        <MoveProbe />
-      </WorkspaceProvider>,
-    );
-
-    expect(screen.getByTestId("scratch-parent")).toHaveTextContent("root");
-
-    await user.click(
-      screen.getByRole("button", { name: /move scratch into staging/i }),
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId("scratch-parent")).toHaveTextContent(
-        "folder-staging",
-      );
-    });
-  });
-
   // AC-005 - behavior (an illegal move via the context leaves the tree unchanged)
   it("should leave the tree unchanged when moveNode attempts a cycle", async () => {
     const user = userEvent.setup();

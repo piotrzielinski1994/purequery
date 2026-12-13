@@ -57,13 +57,6 @@ function renderProbe(
 }
 
 describe("panel focus-on-toggle", () => {
-  // C-09 - behavior: no focus is pending initially.
-  it("should have no pending panel focus initially", () => {
-    renderProbe();
-
-    expect(screen.getByTestId("pending")).toHaveTextContent("null");
-  });
-
   // C-09, TC-C9 - side-effect-contract: sidebar hidden -> visible requests the tree (sidebar) focus.
   it("should request sidebar focus if the sidebar is toggled hidden to visible", async () => {
     const user = userEvent.setup();

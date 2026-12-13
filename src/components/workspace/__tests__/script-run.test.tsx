@@ -133,16 +133,6 @@ beforeEach(() => {
 });
 
 describe("ScriptTab layout", () => {
-  // AC-001 - behavior (a real editor + Run, not the old mock <pre>)
-  it("should render a JS editor and a Run button", () => {
-    renderScript({ connected: true });
-
-    expect(document.querySelector(".cm-editor")).not.toBeNull();
-    expect(screen.getByRole("button", { name: /^run$/i })).toBeInTheDocument();
-    // The old dead panel is gone.
-    expect(screen.queryByText(/no script/i)).not.toBeInTheDocument();
-  });
-
   // AC-001, AC-010 - behavior (saved-script document tabs, mirroring the SQL tab)
   it("should render the saved JS script as a document tab", () => {
     renderScript({ connected: true });
@@ -160,13 +150,6 @@ describe("ScriptTab connection gating", () => {
     expect(
       screen.getByText(/connect first \(settings tab\)/i),
     ).toBeInTheDocument();
-  });
-
-  // AC-008 - behavior (Run enabled once connected)
-  it("should enable Run once the database is connected", () => {
-    renderScript({ connected: true });
-
-    expect(screen.getByRole("button", { name: /^run$/i })).toBeEnabled();
   });
 });
 

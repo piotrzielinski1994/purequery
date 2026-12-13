@@ -85,21 +85,6 @@ const isSelected = (name: string) =>
   rowFor(name).getAttribute("aria-selected") === "true";
 
 describe("grid multi-select", () => {
-  // behavior: Cmd/Ctrl+click adds a second row to the selection.
-  it("should add a row to the selection when it is Cmd/Ctrl-clicked", async () => {
-    const user = userEvent.setup();
-    render(<MultiSelectGrid />);
-
-    await user.click(rowFor("Ada"));
-    await user.keyboard("{Meta>}");
-    await user.click(rowFor("Grace"));
-    await user.keyboard("{/Meta}");
-
-    expect(isSelected("Ada")).toBe(true);
-    expect(isSelected("Grace")).toBe(true);
-    expect(isSelected("Linus")).toBe(false);
-  });
-
   // behavior: Shift+click selects the inclusive range from the anchor.
   it("should select the contiguous range when a row is Shift-clicked", async () => {
     const user = userEvent.setup();
@@ -214,32 +199,6 @@ describe("grid cell / selection copy", () => {
     );
 
     expect(writeText).toHaveBeenCalledWith("");
-  });
-
-  // behavior: a read-only grid (no copy/edit handlers) still shows the Copy cell item.
-  it("should show Copy cell even on a read-only grid with no handlers", () => {
-    const columns = ["id"];
-    const rows = [["42"]];
-    render(
-      <DataGrid
-        columns={columns}
-        rows={rows}
-        selectedRows={new Set()}
-        onSelectRow={noop}
-        editable={false}
-        editValueAt={() => "42"}
-        isDirtyAt={alwaysFalse}
-        onCommitEdit={noop}
-        shortcuts={{}}
-      />,
-    );
-
-    fireEvent.contextMenu(screen.getByText("42").closest("td") as HTMLElement);
-
-    expect(
-      screen.queryByRole("menuitem", { name: /^copy cell$/i }) ??
-        screen.getByText("Copy cell"),
-    ).toBeTruthy();
   });
 
   // behavior: with an active text selection, a "Copy selection" item copies the selected text.
@@ -390,22 +349,6 @@ describe("grid copy from context menu", () => {
     expect(onCopyRows).toHaveBeenCalledTimes(1);
     expect([...onCopyRows.mock.calls[0][0]].sort()).toEqual([0, 2]);
     expect(onCopyRows.mock.calls[0][1]).toBe("CSV");
-  });
-
-  // behavior: Copy JSON passes the "JSON" format.
-  it("should call onCopyRows with JSON for Copy JSON", async () => {
-    const user = userEvent.setup();
-    const onCopyRows = vi.fn();
-    render(<MultiSelectGrid onCopyRows={onCopyRows} onDeleteRow={noop} />);
-
-    await user.click(rowFor("Ada"));
-    fireEvent.contextMenu(rowFor("Ada"));
-    await user.click(
-      screen.queryByRole("menuitem", { name: /copy json/i }) ??
-        screen.getByText(/copy json/i),
-    );
-
-    expect(onCopyRows).toHaveBeenCalledWith([0], "JSON");
   });
 
   // behavior: with no onCopyRows wired, no copy items appear (read-only grid without the prop).

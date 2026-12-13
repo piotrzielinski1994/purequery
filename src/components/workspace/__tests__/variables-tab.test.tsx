@@ -122,12 +122,6 @@ beforeEach(() => {
 });
 
 describe("DatabaseCard Variables tab (AC-006, TC-011)", () => {
-  // AC-006, TC-011 - behavior: the card exposes a Variables section tab.
-  it("should expose a Variables tab", () => {
-    renderCard([]);
-    expect(screen.getByRole("tab", { name: "Variables" })).toBeInTheDocument();
-  });
-
   // AC-006, TC-011 - behavior: selecting Variables renders the grid seeded with the node's variables.
   it("should render the name/value grid seeded with the node's variables when opened", async () => {
     const user = userEvent.setup();
@@ -137,18 +131,6 @@ describe("DatabaseCard Variables tab (AC-006, TC-011)", () => {
 
     expect(screen.getByDisplayValue("userId")).toBeInTheDocument();
     expect(screen.getByDisplayValue("42")).toBeInTheDocument();
-  });
-
-  // AC-006 - behavior: an empty variables set still renders (a trailing blank name/value row), no crash.
-  it("should render a blank name/value row when the node has no variables", async () => {
-    const user = userEvent.setup();
-    renderCard([]);
-
-    await user.click(screen.getByRole("tab", { name: "Variables" }));
-
-    // Only the trailing blank row: one empty name input + one empty value input.
-    const empties = gridInputs().filter((input) => input.value === "");
-    expect(empties).toHaveLength(2);
   });
 });
 

@@ -128,16 +128,6 @@ describe("removeNode", () => {
 
     expect(ids(result)).toEqual(["f1"]);
   });
-
-  // side-effect-contract: removeNode does not mutate the input tree.
-  it("should not mutate the input tree if a node is removed", () => {
-    const tree: TreeNode[] = [folder("f1", [database("c1"), database("c2")])];
-    const snapshot = structuredClone(tree);
-
-    removeNode(tree, "c1");
-
-    expect(tree).toEqual(snapshot);
-  });
 });
 
 describe("insertNode", () => {

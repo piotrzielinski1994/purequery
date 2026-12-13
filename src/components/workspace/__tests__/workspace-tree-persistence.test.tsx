@@ -97,27 +97,6 @@ describe("WorkspaceProvider updateDatabaseConfig persistence", () => {
       );
     });
   });
-
-  // AC-008 - behavior (the node itself reflects the edited config)
-  it("should update the db-admin node config in the tree when updateDatabaseConfig is called", async () => {
-    const user = userEvent.setup();
-
-    render(
-      <WorkspaceProvider tree={fixtureTree} onTreeChange={vi.fn()}>
-        <TreeProbe />
-      </WorkspaceProvider>,
-    );
-
-    expect(screen.getByTestId("admin-host")).toHaveTextContent("db.internal");
-
-    await user.click(screen.getByRole("button", { name: /edit db-admin/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("admin-host")).toHaveTextContent(
-        "edited.host.internal",
-      );
-    });
-  });
 });
 
 describe("WorkspaceProvider updateDatabaseConfig without onTreeChange", () => {

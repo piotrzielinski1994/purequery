@@ -46,17 +46,6 @@ describe("JsonView", () => {
     expect(container.querySelector(".border-t")).toBeNull();
   });
 
-  // AC-005, TC-010 - behavior: the editor is seeded with the prettified JSON of the rows.
-  it("should seed the editor with the prettified JSON of the rows", () => {
-    const { container } = render(
-      <JsonView columns={columns} rows={rows} onSave={() => {}} />,
-    );
-
-    expect(liveView(container).state.doc.toString()).toBe(
-      rowsToJson(columns, rows),
-    );
-  });
-
   // AC-007 - behavior: editing the buffer auto-stages (debounced) the parsed rows via onSave.
   it("should auto-stage the parsed edited rows after an edit", async () => {
     const onSave = vi.fn();

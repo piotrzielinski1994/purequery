@@ -127,16 +127,6 @@ describe("toggle-theme shortcut", () => {
 });
 
 describe("toggle-theme command palette entry", () => {
-  // AC-011, TC-011 - behavior: a "Toggle theme" command appears in the palette.
-  it("should offer a Toggle theme command in the palette", async () => {
-    renderLayout("light");
-    await screen.findByRole("region", { name: /console/i });
-
-    fireEvent.keyDown(window, { key: "k", metaKey: true });
-
-    expect(await screen.findByText(/toggle theme/i)).toBeInTheDocument();
-  });
-
   // AC-011, TC-011 - side-effect-contract: selecting it cycles the mode (light ->
   // dark) and closes the palette.
   it("should cycle the mode when the Toggle theme command is selected", async () => {

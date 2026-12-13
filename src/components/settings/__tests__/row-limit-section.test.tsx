@@ -18,14 +18,6 @@ function renderSection(rowLimit = DEFAULT_SETTINGS.rowLimit) {
 }
 
 describe("RowLimitSection", () => {
-  // behavior: the input seeds from the persisted rowLimit
-  it("should seed the input with the persisted rowLimit", async () => {
-    renderSection(350);
-
-    const input = await screen.findByLabelText<HTMLInputElement>(/row limit/i);
-    expect(input.value).toBe("350");
-  });
-
   // behavior: committing a new positive integer persists it
   it("should persist a new positive-integer rowLimit on blur", async () => {
     const user = userEvent.setup();

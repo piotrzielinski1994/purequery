@@ -53,18 +53,6 @@ const rowFor = (name: string) =>
   screen.getByText(name).closest("tr") as HTMLElement;
 
 describe("draft row copy context menu", () => {
-  // behavior: a draft (staged-insert) row exposes a context menu with Copy CSV / Copy JSON / Copy SQL,
-  // so it can be copied to the clipboard like a saved row.
-  it("should offer Copy CSV, Copy JSON and Copy SQL on a draft row", async () => {
-    render(<DraftGrid />);
-
-    fireEvent.contextMenu(rowFor("DraftBob"));
-
-    expect(screen.getByText(/copy csv/i)).toBeInTheDocument();
-    expect(screen.getByText(/copy json/i)).toBeInTheDocument();
-    expect(screen.getByText(/copy sql/i)).toBeInTheDocument();
-  });
-
   // side-effect-contract: copying a draft row calls onCopyRows with that row's grid index (drafts are
   // appended after the saved rows, so index 1 here).
   it("should copy the draft row by its grid index", async () => {

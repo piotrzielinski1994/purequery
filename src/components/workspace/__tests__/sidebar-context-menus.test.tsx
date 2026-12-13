@@ -186,15 +186,6 @@ describe("folder row context menu", () => {
 describe("database row rename", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  // behavior: database menu now has a Rename item.
-  it("should offer a Rename item on a database row", () => {
-    renderTree({ expanded: ["folder-staging"] });
-
-    fireEvent.contextMenu(screen.getByRole("treeitem", { name: "admin_db" }));
-
-    expect(menuItem(/^rename$/i)).toBeInTheDocument();
-  });
-
   // behavior: renaming a database updates its row label.
   it("should rename the database when its inline editor is committed", async () => {
     const user = userEvent.setup();

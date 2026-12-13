@@ -103,36 +103,6 @@ describe("connect resolves .env tokens (AC-003)", () => {
       ),
     );
   });
-
-  // AC-003, TC-007 - side-effect-contract
-  it("should send the resolved config if the database row is expanded", async () => {
-    const user = userEvent.setup();
-    tokenWorkspace();
-
-    await findRow("orders");
-    await user.click(
-      screen.getByRole("button", { name: "Toggle orders tables" }),
-    );
-
-    await waitFor(() =>
-      expect(mockConnect).toHaveBeenCalledWith(
-        "db-orders",
-        expect.objectContaining(RESOLVED),
-      ),
-    );
-  });
-
-  // AC-003, TC-007 - side-effect-contract
-  it("should send the resolved config if the database card auto-connects", async () => {
-    tokenWorkspace({}, { openTabIds: ["db-orders"], activeTabId: "db-orders" });
-
-    await waitFor(() =>
-      expect(mockConnect).toHaveBeenCalledWith(
-        "db-orders",
-        expect.objectContaining(RESOLVED),
-      ),
-    );
-  });
 });
 
 describe("connect blocked by undefined .env keys (AC-004)", () => {

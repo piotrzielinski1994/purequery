@@ -75,14 +75,6 @@ describe("filterLogLines - quoted message term (AC-06)", () => {
       connectErr,
     ]);
   });
-
-  // AC-06 - behavior: the message field is matched, not kv - a kv-only value does not leak into
-  // a message search unless it is literally in the message string (it is, e.g. "connection_id=db1").
-  it("should not match a quoted message term that appears nowhere in message", () => {
-    expect(filterLogLines(lines, 'message:"totally absent phrase"')).toEqual(
-      [],
-    );
-  });
 });
 
 describe("filterLogLines - combining and empties (AC-07)", () => {

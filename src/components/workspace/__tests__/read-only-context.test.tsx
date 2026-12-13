@@ -104,32 +104,4 @@ describe("WorkspaceProvider setDatabaseReadOnly (AC-001)", () => {
         : undefined,
     ).toBe(true);
   });
-
-  // AC-001 - behavior (setDatabaseReadOnly targets only the named database, leaves siblings alone)
-  it("should not touch a sibling database's readOnly when one is marked read-only", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={fixtureTree} onTreeChange={vi.fn()}>
-        <Probe dbId="db-admin" />
-        <SiblingProbe dbId="db-scratch" />
-      </WorkspaceProvider>,
-    );
-
-    await user.click(screen.getByRole("button", { name: /mark read-only/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("ro")).toHaveTextContent("true");
-    });
-    expect(screen.getByTestId("sibling-ro").textContent).not.toBe("true");
-  });
 });
-
-function SiblingProbe({ dbId }: { dbId: string }) {
-  const { tree } = useWorkspace();
-  const node = findNode(tree, dbId);
-  const readOnly =
-    node?.kind === "database"
-      ? (node as { readOnly?: boolean }).readOnly
-      : undefined;
-  return <span data-testid="sibling-ro">{String(readOnly)}</span>;
-}

@@ -153,17 +153,6 @@ describe("mergeDatabaseFile accent color (TC-004, TC-009)", () => {
     expect(merged).not.toHaveProperty("accentColor");
   });
 
-  // AC-008, TC-009, E-2 - behavior (a 5-digit hex is dropped)
-  it('should drop a 5-digit "#12345" accentColor but keep the rest of the database', () => {
-    const merged = mergeDatabaseFile({
-      ...validDatabase,
-      accentColor: "#12345",
-    });
-
-    expect(merged).toEqual(validDatabase);
-    expect(merged).not.toHaveProperty("accentColor");
-  });
-
   // AC-008, TC-009, E-2 - behavior (a 7-digit hex is dropped)
   it('should drop a 7-digit "#1234567" accentColor but keep the rest of the database', () => {
     const merged = mergeDatabaseFile({

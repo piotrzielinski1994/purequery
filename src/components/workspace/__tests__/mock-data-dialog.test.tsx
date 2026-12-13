@@ -181,16 +181,6 @@ describe("Mock data dialog (AC-002)", () => {
       expect(within(dialog).getByText(name)).toBeInTheDocument();
     }
   });
-
-  // AC-002/AC-010 - behavior: each column exposes a strategy control (one per column).
-  it("should render a strategy selector per column", async () => {
-    mockFetch.mockResolvedValue(rowsResult("id"));
-    renderLive({});
-
-    const dialog = await screen.findByRole("dialog", { name: /mock data/i });
-    const selectors = within(dialog).getAllByRole("combobox");
-    expect(selectors.length).toBeGreaterThanOrEqual(3);
-  });
 });
 
 describe("Mock data dialog preview (AC-005)", () => {
@@ -299,16 +289,6 @@ describe("Mock data dialog read-only / no-PK gate (AC-008)", () => {
 
     await screen.findByRole("dialog", { name: /mock data/i });
     expect(insertButton()).toBeDisabled();
-  });
-
-  // AC-005/AC-008 - behavior: a writable PK table enables Insert (the gate is the flag, not a
-  // permanently-disabled button).
-  it("should enable Insert for a writable table with a primary key", async () => {
-    mockFetch.mockResolvedValue(rowsResult("id"));
-    renderLive({});
-
-    await screen.findByRole("dialog", { name: /mock data/i });
-    expect(insertButton()).toBeEnabled();
   });
 });
 

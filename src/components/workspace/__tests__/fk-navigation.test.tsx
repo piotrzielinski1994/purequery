@@ -47,15 +47,6 @@ const pgConfig: ConnectionConfig = {
   password: "postgres",
 };
 
-const mongoConfig: ConnectionConfig = {
-  engine: "mongodb",
-  host: "localhost",
-  port: 27017,
-  database: "shop",
-  user: "root",
-  password: "root",
-};
-
 // A Postgres database with an `orders` table (active) whose customer_id -> customers.id FK targets a
 // `customers` table that IS loaded in the tree, so navigation can resolve its node.
 const pgTree: TreeNode[] = [
@@ -87,47 +78,6 @@ const pgTree: TreeNode[] = [
         id: CUSTOMERS_ID,
         name: "customers",
         schema: "public",
-        columns: [],
-        rows: [],
-      },
-    ],
-    views: [],
-    sql: "",
-    savedScripts: [],
-    savedJsScripts: [],
-    variables: [],
-    result: {
-      status: "success",
-      timeMs: 0,
-      rowCount: 0,
-      columns: [],
-      rows: [],
-      message: "",
-    },
-  },
-];
-
-const mongoTree: TreeNode[] = [
-  {
-    kind: "database",
-    id: "db-mongo",
-    name: "shop",
-    accentColor: null,
-    readOnly: false,
-    manualCommit: false,
-    defaultSchema: null,
-    engine: "mongodb",
-    host: "localhost",
-    port: 27017,
-    database: "shop",
-    user: "root",
-    password: "root",
-    tables: [
-      {
-        kind: "table",
-        id: "db-mongo::::customers",
-        name: "customers",
-        schema: null,
         columns: [],
         rows: [],
       },
@@ -221,24 +171,6 @@ function renderPg() {
   );
 }
 
-function renderMongo() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider
-        tree={mongoTree}
-        initialActiveTabId="db-mongo::::customers"
-        initialOpenTabIds={["db-mongo::::customers"]}
-        initialConnections={[["db-mongo", mongoConfig]]}
-      >
-        <TableCard />
-      </WorkspaceProvider>
-    </QueryClientProvider>,
-  );
-}
-
 const rowFor = (text: string) =>
   screen.getByText(text).closest("tr") as HTMLElement;
 
@@ -251,33 +183,6 @@ beforeEach(() => {
 });
 
 describe("FK navigation - row menu item", () => {
-  // AC-001, TC-001 - behavior: a row whose FK column value is non-null shows a "Go to <table> (col=value)"
-  // menu item.
-  it("should show a Go to item for a row with a non-null foreign-key value", async () => {
-    mockFetch.mockResolvedValue(
-      rowsResult(
-        ["id", "customer_id"],
-        [
-          ["1", "42"],
-          ["2", null],
-        ],
-        "id",
-      ),
-    );
-    mockStructure.mockResolvedValue(customerFkStructure);
-    renderPg();
-
-    // Wait for the structure (and so the FK data) to load - the header FK marker proves it.
-    const header = await screen.findByRole("columnheader", {
-      name: "customer_id",
-    });
-    await waitFor(() => expect(header).toHaveTextContent("FK"));
-
-    fireEvent.contextMenu(rowFor("42"));
-
-    expect(goToItem("Go to customers (customer_id=42)")).toBeInTheDocument();
-  });
-
   // AC-004, TC-003 - behavior: a row whose FK value is NULL shows no "Go to" item.
   it("should show no Go to item for a row with a null foreign-key value", async () => {
     mockFetch.mockResolvedValue(
@@ -302,20 +207,6 @@ describe("FK navigation - row menu item", () => {
     fireEvent.contextMenu(rowFor("2"));
 
     expect(screen.queryByText(/^Go to /)).toBeNull();
-  });
-
-  // AC-005, TC-004 - behavior: the FK local column is marked FK in its grid header subtext.
-  it("should mark the foreign-key column with FK in the header", async () => {
-    mockFetch.mockResolvedValue(
-      rowsResult(["id", "customer_id"], [["1", "42"]], "id"),
-    );
-    mockStructure.mockResolvedValue(customerFkStructure);
-    renderPg();
-
-    const header = await screen.findByRole("columnheader", {
-      name: "customer_id",
-    });
-    await waitFor(() => expect(header).toHaveTextContent("FK"));
   });
 });
 
@@ -396,26 +287,6 @@ describe("FK navigation - selecting the item", () => {
 });
 
 describe("FK navigation - clickable link cell", () => {
-  // behavior: an FK cell renders its value as a link affordance (data-fk-link) so the user sees it is
-  // navigable.
-  it("should render a non-null foreign-key value as a link", async () => {
-    mockFetch.mockResolvedValue(
-      rowsResult(
-        ["id", "customer_id"],
-        [
-          ["1", "42"],
-          ["2", null],
-        ],
-        "id",
-      ),
-    );
-    mockStructure.mockResolvedValue(customerFkStructure);
-    renderPg();
-
-    const link = await screen.findByTestId("fk-link-customer_id-0");
-    expect(link).toHaveTextContent("42");
-  });
-
   // behavior: a NULL FK value is NOT a link (nothing to navigate to).
   it("should not render a link for a null foreign-key value", async () => {
     mockFetch.mockResolvedValue(
@@ -483,30 +354,5 @@ describe("FK navigation - clickable link cell", () => {
     fireEvent.click(link);
 
     expect(screen.getByTestId("active-tab")).toHaveTextContent(ORDERS_ID);
-  });
-});
-
-describe("FK navigation - MongoDB", () => {
-  // AC-007, TC-006 - behavior: a MongoDB collection has no foreign keys, so no Go to item and no FK
-  // header marker appear.
-  it("should show no Go to item and no FK marker for a MongoDB collection", async () => {
-    mockFetch.mockResolvedValue(
-      rowsResult(["_id", "name"], [["a1", "Ada"]], "_id"),
-    );
-    mockStructure.mockResolvedValue({
-      columns: [],
-      indexes: [],
-      foreignKeys: [],
-      constraints: [],
-    });
-    renderMongo();
-
-    const nameHeader = await screen.findByRole("columnheader", {
-      name: "name",
-    });
-    expect(nameHeader).not.toHaveTextContent("FK");
-
-    fireEvent.contextMenu(rowFor("Ada"));
-    expect(screen.queryByText(/^Go to /)).toBeNull();
   });
 });

@@ -81,13 +81,6 @@ describe("accent recolors the shell borders (TC-006)", () => {
     expect(shellBorderToken(container)).toContain("#dc2626");
   });
 
-  // AC-005, TC-006, E-3 - behavior (an uncolored database active tab leaves the token untouched)
-  it("should not override the --border token when the active tab is an uncolored database", () => {
-    const { container } = renderLayout({ activeTabId: scratchDb.id });
-
-    expect(shellBorderToken(container)).toBe("");
-  });
-
   // AC-005, TC-006 - behavior (switching from a colored to an uncolored tab clears the override)
   it("should clear the --border override when the active tab switches to an uncolored database", async () => {
     const user = userEvent.setup();

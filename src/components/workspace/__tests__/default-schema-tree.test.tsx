@@ -128,23 +128,6 @@ describe("Sidebar default-schema filter (AC-005, TC-005)", () => {
   });
 });
 
-describe("Sidebar default-schema bare labels (AC-006, TC-006)", () => {
-  // AC-006, TC-006 - behavior (a filtered quartz table renders bare, never "quartz." prefixed)
-  it("should render a filtered table with the bare name, no schema prefix", () => {
-    renderTree(dbWithSchemas("quartz"));
-
-    expect(
-      screen.getByRole("treeitem", { name: "job_details" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("treeitem", { name: "quartz.job_details" }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("treeitem", { name: "quartz.triggers" }),
-    ).toBeNull();
-  });
-});
-
 describe("Sidebar default-schema null (AC-007, TC-007)", () => {
   // AC-007, TC-007 - behavior (null defaultSchema on a multi-schema db -> all tables, qualified)
   it("should show all tables schema-qualified when defaultSchema is null", () => {

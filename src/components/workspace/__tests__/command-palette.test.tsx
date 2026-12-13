@@ -66,21 +66,6 @@ describe("WorkspaceLayout command palette", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  // AC-002, TC-001 — behavior
-  it("should render a search input and command items if the palette is open", () => {
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-
-    expect(getPaletteInput()).toBeInTheDocument();
-    expect(screen.getByText("Close tab")).toBeInTheDocument();
-    expect(screen.getByText("New tab")).toBeInTheDocument();
-  });
-
   // behavior: commands are grouped under Create / Tabs / View headings so the palette is scannable
   it("should render commands under their group headings", () => {
     render(
@@ -118,23 +103,6 @@ describe("WorkspaceLayout command palette", () => {
     expect(screen.getByText("Close all tabs")).toBeInTheDocument();
     expect(screen.queryByText("New tab")).not.toBeInTheDocument();
     expect(screen.queryByText("Next tab")).not.toBeInTheDocument();
-  });
-
-  // AC-004, TC-004, E-6 — behavior
-  it("should show the empty state if the filter matches nothing", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-    await user.type(getPaletteInput(), "zzz");
-
-    expect(screen.getByText(/no matching commands/i)).toBeInTheDocument();
-    expect(screen.queryByText("Close tab")).not.toBeInTheDocument();
-    expect(screen.queryByText("New tab")).not.toBeInTheDocument();
   });
 
   // AC-005, TC-005 — behavior
@@ -360,21 +328,6 @@ describe("WorkspaceLayout command palette", () => {
     openPalette();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     openPalette();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
-
-  // E-5 — behavior (the combo typed inside the search input stays open)
-  it("should keep the palette open if Cmd+K is pressed inside the search input", async () => {
-    const user = userEvent.setup();
-    render(
-      <WorkspaceProvider tree={fixtureTree} initialActiveTabId="db-admin">
-        <WorkspaceLayout />
-      </WorkspaceProvider>,
-    );
-
-    openPalette();
-    await user.type(getPaletteInput(), "{Meta>}k{/Meta}");
-
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

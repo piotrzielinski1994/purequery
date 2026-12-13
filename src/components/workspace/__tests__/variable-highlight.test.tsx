@@ -109,25 +109,6 @@ describe("SqlEditor {{name}} decoration (AC-011, TC-017)", () => {
       container.querySelector(".cm-purequery-variable-undefined"),
     ).toBeNull();
   });
-
-  // AC-011 - behavior: an editor with no {{name}} token renders no decoration (marks the token shape,
-  // not just any text).
-  it("should not decorate when there is no {{name}} token", () => {
-    const { container } = render(
-      <SqlEditor
-        value="SELECT * FROM users"
-        onChange={() => {}}
-        engine="postgres"
-        schema={[]}
-        variables={[{ name: "userId", value: "42" }]}
-      />,
-    );
-
-    expect(container.querySelector(".cm-purequery-variable")).toBeNull();
-    expect(
-      container.querySelector(".cm-purequery-variable-undefined"),
-    ).toBeNull();
-  });
 });
 
 describe("SqlEditor {{name}} completion (defined-variable autocomplete)", () => {

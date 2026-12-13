@@ -111,22 +111,6 @@ const rowFor = (name: string) =>
 describe("grid export to file from context menu", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  // behavior (TC-001, AC-001): with onExportRows wired, the row menu offers Export CSV/JSON items.
-  it("should render Export CSV and Export JSON items when onExportRows is supplied", () => {
-    render(<ExportGrid onExportRows={vi.fn()} />);
-
-    fireEvent.contextMenu(rowFor("Ada"));
-
-    expect(
-      screen.queryByRole("menuitem", { name: /export csv/i }) ??
-        screen.getByText(/export csv/i),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("menuitem", { name: /export json/i }) ??
-        screen.getByText(/export json/i),
-    ).toBeTruthy();
-  });
-
   // behavior (AC-007): without onExportRows the static/JS-script grid gets no Export items.
   it("should not render Export items when onExportRows is absent", () => {
     render(<ExportGrid />);

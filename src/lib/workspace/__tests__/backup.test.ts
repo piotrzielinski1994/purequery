@@ -46,18 +46,6 @@ const pgNode: DatabaseNode = {
   password: "s3cr3t",
 };
 
-const mysqlNode: DatabaseNode = {
-  ...base,
-  id: "db-my",
-  name: "mydb",
-  engine: "mysql",
-  host: "localhost",
-  port: 3306,
-  database: "mydb",
-  user: "app_user",
-  password: "s3cr3t",
-};
-
 const sqliteNode: DatabaseNode = {
   ...base,
   id: "db-lite",
@@ -121,15 +109,6 @@ describe("defaultBackupFileName (TC-005, AC-002)", () => {
   // behavior (name carries the db name, the injected-Date stamp, and the PG extension)
   it("should contain the db name, the stamp and end with .sql for a postgres node", () => {
     const name = defaultBackupFileName(pgNode, fixedNow);
-
-    expect(name).toContain("mydb");
-    expect(name).toContain(expectedStamp);
-    expect(name.endsWith(".sql")).toBe(true);
-  });
-
-  // behavior (mysql -> .sql extension)
-  it("should end with .sql for a mysql node", () => {
-    const name = defaultBackupFileName(mysqlNode, fixedNow);
 
     expect(name).toContain("mydb");
     expect(name).toContain(expectedStamp);

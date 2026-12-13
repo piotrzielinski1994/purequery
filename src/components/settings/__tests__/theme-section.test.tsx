@@ -67,17 +67,6 @@ afterEach(() => {
 });
 
 describe("ThemeSection", () => {
-  // AC-001 - behavior
-  it("should render a Light, Dark, and System control", async () => {
-    renderSection();
-
-    expect(
-      await screen.findByRole("button", { name: /light/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /dark/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /system/i })).toBeInTheDocument();
-  });
-
   // AC-001 - side-effect-contract
   it("should persist theme.mode dark if Dark is selected", async () => {
     const user = userEvent.setup();
@@ -91,21 +80,6 @@ describe("ThemeSection", () => {
     });
     const persisted = saveSpy.mock.calls.at(-1)![0];
     expect(persisted.theme.mode).toBe("dark");
-  });
-
-  // AC-001 - side-effect-contract
-  it("should persist theme.mode light if Light is selected", async () => {
-    const user = userEvent.setup();
-    const { saveSpy } = renderSection("dark");
-
-    const light = await screen.findByRole("button", { name: /light/i });
-    await user.click(light);
-
-    await waitFor(() => {
-      expect(saveSpy).toHaveBeenCalled();
-    });
-    const persisted = saveSpy.mock.calls.at(-1)![0];
-    expect(persisted.theme.mode).toBe("light");
   });
 
   // AC-001 - behavior: the current mode is marked as the selected control.

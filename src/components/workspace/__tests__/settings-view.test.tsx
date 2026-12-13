@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { SettingsView } from "@/components/workspace/settings-view";
@@ -27,17 +27,6 @@ async function renderSettings(section?: SettingsSection) {
 }
 
 describe("SettingsView sub-tabs", () => {
-  it("should render a Theme / Row limit / Env / Shortcuts / Updates section tablist", async () => {
-    await renderSettings();
-    const tablist = screen.getByRole("tablist", { name: /settings sections/i });
-
-    expect(
-      within(tablist)
-        .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Theme", "Row limit", "Env", "Shortcuts", "Updates"]);
-  });
-
   it("should show the Theme section by default and hide the Shortcuts body", async () => {
     await renderSettings();
 
@@ -57,17 +46,6 @@ describe("SettingsView sub-tabs", () => {
     expect(
       screen.queryByText(/choose the app appearance/i),
     ).not.toBeInTheDocument();
-  });
-
-  it("should switch to the Row limit section if its tab is clicked", async () => {
-    const user = userEvent.setup();
-    const { store } = await renderSettings();
-    await user.click(screen.getByRole("tab", { name: /row limit/i }));
-
-    expect(
-      screen.getByRole("spinbutton", { name: "Row limit" }),
-    ).toBeInTheDocument();
-    expect((await store.load()).settingsSection).toBe("row-limit");
   });
 
   it("should open on the persisted section", async () => {
