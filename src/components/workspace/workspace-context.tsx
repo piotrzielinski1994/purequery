@@ -34,12 +34,15 @@ import type {
   PanelLayout,
   Settings,
 } from "@/lib/settings/settings";
+import { useSettingsOptional } from "@/lib/settings/settings-context";
 import {
   type EnvMap,
+  type EnvTarget,
   effectiveEnv,
   envValues,
   parseDotenv,
   serializeDotenv,
+  setDotenvValue,
 } from "@/lib/workspace/dotenv";
 import type { WriteResult } from "@/lib/workspace/fs";
 import { type LogLine, parseLogLine } from "@/lib/workspace/log-line";
@@ -243,7 +246,9 @@ type WorkspaceContextValue = {
   rootEnvText: string | null;
   isRootEnvReadable: boolean;
   saveRootEnv: (text: string) => Promise<boolean>;
-  envFor: (databaseId: string) => EnvMap;
+  envFor: (nodeId: string) => EnvMap;
+  setTokenValue: (target: EnvTarget, value: string) => void;
+  revealTokenSource: (target: EnvTarget) => void;
   setFolderEnv: (folderId: string, rows: Variable[]) => void;
   registerActiveEditor: (editor: ActiveEditor | null) => void;
   // The tab of the registered editor while it holds unsaved edits (drives the tab dot).
@@ -1342,6 +1347,13 @@ export function WorkspaceProvider({
     [],
   );
 
+  const settingsContext = useSettingsOptional();
+  // Read through a ref: a settings write (chrome toggle) must not rebuild the workspace value.
+  const settingsRef = useRef(settingsContext);
+  useEffect(() => {
+    settingsRef.current = settingsContext;
+  });
+
   const value = useMemo<WorkspaceContextValue>(() => {
     const openNode = (id: string) => {
       if (!nodesById.has(id)) {
@@ -1349,6 +1361,31 @@ export function WorkspaceProvider({
       }
       log.info(`tab: open node_id=${id}`);
       setPanes((current) => openTab(current, current.focusedPaneId, id));
+    };
+
+    const openSettings = () => {
+      log.info("tab: open settings");
+      setPanes((current) =>
+        openTab(current, current.focusedPaneId, SETTINGS_TAB_ID),
+      );
+    };
+
+    const saveRootEnv = async (text: string) => {
+      if (!onRootEnvSave || !isRootEnvReadable) {
+        return false;
+      }
+      const written = await onRootEnvSave(text);
+      if (!written.ok) {
+        logError("workspace: dotenv save failed scope=root", written.error);
+        toast.error("Failed to save .env");
+        return false;
+      }
+      setRootEnvText(text);
+      log.info(
+        `workspace: dotenv save scope=root keys=${parseDotenv(text).size}`,
+      );
+      toast("Saved");
+      return true;
     };
 
     const requestClose = (tabIds: string[], close: () => void) => {
@@ -1461,12 +1498,7 @@ export function WorkspaceProvider({
         setExpandedIds((current) => new Set([...current, ...selectedIds]));
       },
       openNode,
-      openSettings: () => {
-        log.info("tab: open settings");
-        setPanes((current) =>
-          openTab(current, current.focusedPaneId, SETTINGS_TAB_ID),
-        );
-      },
+      openSettings,
       setActiveTab: (id) =>
         setPanes((current) => openTab(current, current.focusedPaneId, id)),
       closeTab,
@@ -1636,24 +1668,38 @@ export function WorkspaceProvider({
       },
       rootEnvText,
       isRootEnvReadable,
-      saveRootEnv: async (text) => {
-        if (!onRootEnvSave || !isRootEnvReadable) {
-          return false;
+      saveRootEnv,
+      envFor: (nodeId) => effectiveEnv(tree, rootEnvText ?? "", nodeId),
+      setTokenValue: (target, value) => {
+        if (target.folderId === null) {
+          log.info("workspace: dotenv set scope=root");
+          void saveRootEnv(
+            setDotenvValue(rootEnvText ?? "", target.key, value),
+          );
+          return;
         }
-        const written = await onRootEnvSave(text);
-        if (!written.ok) {
-          logError("workspace: dotenv save failed scope=root", written.error);
-          toast.error("Failed to save .env");
-          return false;
+        const folder = nodesById.get(target.folderId);
+        if (folder?.kind !== "folder") {
+          return;
         }
-        setRootEnvText(text);
         log.info(
-          `workspace: dotenv save scope=root keys=${parseDotenv(text).size}`,
+          `workspace: dotenv set scope=folder folder_id=${target.folderId}`,
         );
-        toast("Saved");
-        return true;
+        const dotenv = setDotenvValue(folder.dotenv ?? "", target.key, value);
+        setTree((current) => setFolderDotenv(current, folder.id, dotenv));
       },
-      envFor: (databaseId) => effectiveEnv(tree, rootEnvText ?? "", databaseId),
+      revealTokenSource: (target) => {
+        if (target.folderId === null) {
+          log.info("workspace: dotenv reveal scope=root");
+          settingsRef.current?.saveSettingsSection("env");
+          openSettings();
+          return;
+        }
+        log.info(
+          `workspace: dotenv reveal scope=folder folder_id=${target.folderId}`,
+        );
+        openNode(target.folderId);
+      },
       setFolderEnv: (folderId, rows) => {
         const dotenv = serializeDotenv(rows);
         log.info(

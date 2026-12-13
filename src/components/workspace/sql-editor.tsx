@@ -51,7 +51,7 @@ import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeOptional } from "@/lib/theme/theme-context";
 import { DEFAULT_THEME_COLORS } from "@/lib/theme/theme-defaults";
-import type { EnvMap } from "@/lib/workspace/dotenv";
+import type { EnvMap, EnvTarget } from "@/lib/workspace/dotenv";
 import { ENV_TOKEN } from "@/lib/workspace/env-tokens";
 import type { DbEngine, TableSchema, Variable } from "@/lib/workspace/model";
 
@@ -103,7 +103,7 @@ function makeVariableHighlighter(definedNames: Set<string>) {
 
 // A hover tooltip over a `{{name}}` token, mirroring requi's var-token card: shows the resolved value
 // (or an "undefined variable" note) with Copy + Edit (jump to the Variables tab) actions. Vanilla DOM
-// (purequery has no radix HoverCard); themed via the app CSS tokens + design.md (no rounded corners).
+// (CM tooltips take a DOM node); themed via the app CSS tokens + design.md (no rounded corners).
 function makeVariableHover(
   values: Map<string, string>,
   onEdit: (name: string) => void,
@@ -170,7 +170,7 @@ function makeEnvHighlighter(env: EnvMap) {
     decoration: (match) =>
       Decoration.mark({
         class: env.has(match[1])
-          ? "cm-purequery-variable"
+          ? "cm-purequery-dotenv"
           : "cm-purequery-variable-undefined",
       }),
   });
@@ -188,7 +188,12 @@ function makeEnvHighlighter(env: EnvMap) {
   );
 }
 
-function makeEnvHover(env: EnvMap) {
+export type EnvTokenActions = {
+  onSetValue: (target: EnvTarget, value: string) => void;
+  onReveal: (target: EnvTarget) => void;
+};
+
+function makeEnvHover(env: EnvMap, actions: EnvTokenActions) {
   return hoverTooltip((view, pos) => {
     const { text, from } = view.state.doc.lineAt(pos);
     const offset = pos - from;
@@ -204,37 +209,56 @@ function makeEnvHover(env: EnvMap) {
       pos: from + start,
       end: from + start + match[0].length,
       above: true,
-      create: () => ({ dom: envTooltipDom(match[1], env) }),
+      create: () => ({ dom: envTooltipDom(match[1], env, actions) }),
     };
   });
 }
 
-export function envTooltipDom(key: string, env: EnvMap): HTMLElement {
+export function envTooltipDom(
+  key: string,
+  env: EnvMap,
+  actions: EnvTokenActions,
+): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "cm-purequery-var-tooltip";
   const entry = env.get(key);
   if (!entry) {
     const note = document.createElement("span");
     note.className = "cm-purequery-var-tooltip-note";
-    note.textContent = `undefined .env key "${key}"`;
+    note.textContent = "unresolved";
     wrap.appendChild(note);
     return wrap;
   }
-  const keyEl = document.createElement("span");
-  keyEl.className = "cm-purequery-var-tooltip-note";
-  keyEl.textContent = key;
-  const valueEl = document.createElement("span");
-  valueEl.className = "cm-purequery-var-tooltip-value";
-  valueEl.textContent = entry.value;
-  const sourceEl = document.createElement("span");
-  sourceEl.className = "cm-purequery-var-tooltip-note";
-  sourceEl.textContent = `from ${entry.source}`;
+  const target: EnvTarget = { key, folderId: entry.folderId };
+  const input = document.createElement("input");
+  input.setAttribute("aria-label", "Value");
+  input.className = "cm-purequery-var-tooltip-input";
+  input.value = entry.value;
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  const commit = () => {
+    if (input.value !== entry.value) {
+      actions.onSetValue(target, input.value);
+    }
+  };
+  input.addEventListener("blur", commit);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      input.removeEventListener("blur", commit);
+      commit();
+    }
+  });
   const copy = actionButton("Copy value", Copy, (event) => {
     event.preventDefault();
     navigator.clipboard?.writeText(entry.value);
-    toast.success("Copied to clipboard");
+    toast("Copied to clipboard");
   });
-  wrap.append(keyEl, valueEl, sourceEl, copy);
+  const reveal = actionButton("Go to source", PencilLine, (event) => {
+    event.preventDefault();
+    actions.onReveal(target);
+  });
+  wrap.append(input, copy, reveal);
   return wrap;
 }
 
@@ -472,7 +496,11 @@ function mongoCommandSource(
 export const variableCompletionConfig = autocompletion({
   icons: false,
   optionClass: (completion: Completion) =>
-    completion.type === "variable" ? "cm-purequery-var-option" : "",
+    completion.type === "variable"
+      ? "cm-purequery-var-option"
+      : completion.type === "dotenv"
+        ? "cm-purequery-dotenv-option"
+        : "",
 });
 
 function variableCompletionSource(variables: Variable[]): CompletionSource {
@@ -516,7 +544,7 @@ function envCompletionSource(env: EnvMap): CompletionSource {
       from: open.from + leading,
       options: [...env.entries()].map(([key, entry]) => ({
         label: `process.env.${key}`,
-        type: "variable",
+        type: "dotenv",
         detail: entry.source,
         apply: hasClose ? `process.env.${key}` : `process.env.${key}}}`,
       })),
@@ -669,6 +697,7 @@ type SqlEditorProps = {
   // Called by the hover popup's Edit action - jump to the Variables tab. Optional (no Edit if absent).
   onEditVariable?: (name: string) => void;
   env?: EnvMap;
+  envActions?: EnvTokenActions;
 };
 
 const SINGLE_LINE_SETUP: BasicSetupOptions = {
@@ -695,6 +724,7 @@ export function SqlEditor({
   variables,
   onEditVariable,
   env,
+  envActions,
 }: SqlEditorProps) {
   // Theme-driven editor colors. Outside a ThemeProvider (isolated subtree / tests) fall back to the
   // built-in defaults. Stabilize the extensions on the color VALUES + mode (not object identity) so
@@ -735,7 +765,10 @@ export function SqlEditor({
     .map((variable) => `${variable.name}=${variable.value}`)
     .join(" ");
   const envKey = [...(env ?? EMPTY_ENV).entries()]
-    .map(([key, entry]) => `${key}=${entry.value}@${entry.source}`)
+    .map(
+      ([key, entry]) =>
+        `${key}=${entry.value}@${entry.source}#${entry.folderId ?? ""}`,
+    )
     .join("\n");
   const extensions = useMemo<Extension[]>(() => {
     const { namespace, defaultSchema } = buildNamespace(
@@ -788,7 +821,7 @@ export function SqlEditor({
               makeVariableHighlighter(definedNames),
               makeVariableHover(values, (name) => onEditVariable?.(name)),
               makeEnvHighlighter(env ?? EMPTY_ENV),
-              makeEnvHover(env ?? EMPTY_ENV),
+              makeEnvHover(env ?? EMPTY_ENV, envActions ?? NO_ENV_ACTIONS),
               // Icon-off + green label + right-aligned value detail for the `{{name}}` completion
               // rows (requi-style). Full editor only - the filter row has no variable completions.
               variableCompletionConfig,
@@ -844,6 +877,7 @@ export function SqlEditor({
     collectionsKey,
     variablesKey,
     envKey,
+    envActions,
     onEditVariable,
     colorsKey,
     runKey,
@@ -865,6 +899,11 @@ export function SqlEditor({
 }
 
 const EMPTY_ENV: EnvMap = new Map();
+
+const NO_ENV_ACTIONS: EnvTokenActions = {
+  onSetValue: () => {},
+  onReveal: () => {},
+};
 
 const fullHeight = EditorView.theme({ "&.cm-editor": { height: "100%" } });
 

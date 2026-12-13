@@ -1,6 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { KeyValueGrid } from "@/components/workspace/key-value-grid";
-import { withFrame } from "@/test/stories";
+import type { EnvMap } from "@/lib/workspace/dotenv";
+import { withFrame, withWorkspace } from "@/test/stories";
+
+const env: EnvMap = new Map([
+  ["DB_HOST", { value: "localhost", source: ".env", folderId: null }],
+  [
+    "DB_PASSWORD",
+    { value: "secret", source: "billing/.env", folderId: "folder-billing" },
+  ],
+]);
 
 const meta = {
   title: "Workspace/KeyValueGrid",
@@ -20,6 +29,19 @@ export const EnvKeys: Story = {
     rows: [
       { name: "DB_HOST", value: "localhost" },
       { name: "DB_PASSWORD", value: "secret" },
+    ],
+  },
+};
+
+export const EnvTokens: Story = {
+  decorators: [withWorkspace()],
+  args: {
+    keyLabel: "key",
+    highlight: { env },
+    rows: [
+      { name: "URL", value: "postgres://{{process.env.DB_HOST}}:5432" },
+      { name: "PASS", value: "{{process.env.DB_PASSWORD}}" },
+      { name: "MISSING", value: "{{process.env.NOPE}}" },
     ],
   },
 };

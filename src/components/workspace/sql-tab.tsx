@@ -14,7 +14,11 @@ import {
 import { HorizontalSplit } from "@/components/workspace/horizontal-split";
 import { RecordView } from "@/components/workspace/record-view";
 import { SaveScriptDialog } from "@/components/workspace/save-script-dialog";
-import { SqlEditor, selectedOrAllSql } from "@/components/workspace/sql-editor";
+import {
+  type EnvTokenActions,
+  SqlEditor,
+  selectedOrAllSql,
+} from "@/components/workspace/sql-editor";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import type { ExportFormat } from "@/lib/export-file";
@@ -451,7 +455,21 @@ function SqlPane({
     setSqlBuffer,
     clearSqlBuffer,
     appendTxStatement,
+    setTokenValue,
+    revealTokenSource,
   } = useWorkspace();
+  const tokenActionsRef = useRef({ setTokenValue, revealTokenSource });
+  useEffect(() => {
+    tokenActionsRef.current = { setTokenValue, revealTokenSource };
+  });
+  const envActions = useMemo<EnvTokenActions>(
+    () => ({
+      onSetValue: (target, value) =>
+        tokenActionsRef.current.setTokenValue(target, value),
+      onReveal: (target) => tokenActionsRef.current.revealTokenSource(target),
+    }),
+    [],
+  );
   const [isSaveOpen, setIsSaveOpen] = useState(false);
   const editorRef = useRef<EditorView | null>(null);
   const queryClient = useQueryClient();
@@ -775,6 +793,7 @@ function SqlPane({
               collections={collections}
               variables={variables}
               env={env}
+              envActions={envActions}
               onEditVariable={() => setDatabaseTab("variables")}
               onSubmit={submit}
               onSave={save}

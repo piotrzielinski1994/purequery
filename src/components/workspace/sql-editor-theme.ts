@@ -41,11 +41,15 @@ export function makeSqlChrome(colors: EditorColors, isDark: boolean) {
         color: isDark ? "var(--color-emerald-400)" : "var(--color-emerald-500)",
         fontWeight: "600",
       },
+      ".cm-purequery-dotenv": {
+        color: isDark ? "var(--color-amber-400)" : "var(--color-amber-500)",
+        fontWeight: "600",
+      },
       ".cm-purequery-variable-undefined": {
         color: isDark ? "var(--color-red-400)" : "var(--color-red-500)",
         fontWeight: "600",
       },
-      // The `{{name}}` hover popup (vanilla DOM, purequery has no radix HoverCard): a flush row of the
+      // The `{{name}}` hover popup (vanilla DOM, CM tooltips take a DOM node): a flush row of the
       // resolved value + Copy/Edit actions, themed via the app tokens, no rounded corners (design.md).
       ".cm-purequery-var-tooltip": {
         display: "flex",
@@ -64,6 +68,18 @@ export function makeSqlChrome(colors: EditorColors, isDark: boolean) {
         overflow: "hidden",
         textOverflow: "ellipsis",
         whiteSpace: "nowrap",
+      },
+      ".cm-purequery-var-tooltip-input": {
+        flex: "1 1 auto",
+        minWidth: "12rem",
+        height: "2.25rem",
+        padding: "0 0.625rem",
+        backgroundColor: "transparent",
+        color: "inherit",
+        border: "none",
+        outline: "none",
+        fontFamily: "inherit",
+        fontSize: "inherit",
       },
       ".cm-purequery-var-tooltip-note": {
         padding: "0.5rem 0.75rem",
@@ -144,6 +160,9 @@ export function makeSqlChrome(colors: EditorColors, isDark: boolean) {
       // above; the icon column is off for these rows via `autocompletion({icons:false})`.
       ".cm-purequery-var-option .cm-completionLabel": {
         color: isDark ? "var(--color-emerald-400)" : "var(--color-emerald-500)",
+      },
+      ".cm-purequery-dotenv-option .cm-completionLabel": {
+        color: isDark ? "var(--color-amber-400)" : "var(--color-amber-500)",
       },
     },
     { dark: isDark },

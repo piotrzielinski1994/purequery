@@ -1,6 +1,6 @@
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
-import { waitFor } from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dbJson,
@@ -91,13 +91,13 @@ beforeEach(() => {
 
 describe("env tokens in the SQL editor (AC-009)", () => {
   // AC-009, TC-019 - behavior (decoration classes)
-  it("should mark a defined env token with the defined-variable class and an undefined one with the undefined class", async () => {
+  it("should mark a defined env token with the amber .env class and an undefined one with the undefined class", async () => {
     const { container } = renderEditor();
     const view = await liveView(container);
 
     setDoc(view, "SELECT {{process.env.K}}");
     await waitFor(() =>
-      expect(container.querySelector(".cm-purequery-variable")).not.toBeNull(),
+      expect(container.querySelector(".cm-purequery-dotenv")).not.toBeNull(),
     );
     expect(
       container.querySelector(".cm-purequery-variable-undefined"),
@@ -109,7 +109,7 @@ describe("env tokens in the SQL editor (AC-009)", () => {
         container.querySelector(".cm-purequery-variable-undefined"),
       ).not.toBeNull(),
     );
-    expect(container.querySelector(".cm-purequery-variable")).toBeNull();
+    expect(container.querySelector(".cm-purequery-dotenv")).toBeNull();
   });
 
   // AC-009, TC-019 - behavior (completion options)
@@ -124,12 +124,15 @@ describe("env tokens in the SQL editor (AC-009)", () => {
       options.find((option) => option.label === "process.env.K")?.detail,
     ).toBe("analytics/.env");
     expect(
+      options.find((option) => option.label === "process.env.K"),
+    ).toMatchObject({ type: "dotenv" });
+    expect(
       options.find((option) => option.label === "process.env.R")?.detail,
     ).toBe(".env");
   });
 
   // AC-009, TC-019 - behavior (hover popup content)
-  it("should show the key, the value and the folder source in the hover popup of a defined token", () => {
+  it("should show an editable value, Copy and Go to source in the hover popup of a defined token", () => {
     const loaded = deserialize({
       [MANIFEST]: JSON.stringify({ schemaVersion: 1, name: "W" }),
       ...FILES,
@@ -139,10 +142,33 @@ describe("env tokens in the SQL editor (AC-009)", () => {
     }
     const env = effectiveEnv(loaded.tree, FILES[".env"], "db-reports");
 
-    const text = envTooltipDom("K", env).textContent ?? "";
+    const onSetValue = vi.fn();
+    const onReveal = vi.fn();
+    const dom = envTooltipDom("K", env, { onSetValue, onReveal });
+    const input = dom.querySelector<HTMLInputElement>(
+      'input[aria-label="Value"]',
+    );
+    if (!input) {
+      throw new Error("no Value input");
+    }
 
-    expect(text).toContain("K");
-    expect(text).toContain("v1");
-    expect(text).toContain("analytics/.env");
+    expect(input.value).toBe("v1");
+    expect(dom.querySelector('[aria-label="Copy value"]')).not.toBeNull();
+    fireEvent.mouseDown(
+      dom.querySelector('[aria-label="Go to source"]') as Element,
+    );
+    expect(onReveal).toHaveBeenCalledWith({
+      key: "K",
+      folderId: "folder-analytics",
+    });
+    fireEvent.change(input, { target: { value: "v2" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSetValue).toHaveBeenCalledWith(
+      { key: "K", folderId: "folder-analytics" },
+      "v2",
+    );
+    expect(
+      envTooltipDom("NOPE", env, { onSetValue, onReveal }).textContent,
+    ).toBe("unresolved");
   });
 });

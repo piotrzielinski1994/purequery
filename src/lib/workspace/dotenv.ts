@@ -1,8 +1,14 @@
 import type { FolderNode, TreeNode, Variable } from "@/lib/workspace/model";
 
-export type EnvEntry = { value: string; source: string };
+export type EnvEntry = {
+  value: string;
+  source: string;
+  folderId: string | null;
+};
 
 export type EnvMap = ReadonlyMap<string, EnvEntry>;
+
+export type EnvTarget = { key: string; folderId: string | null };
 
 const ROOT_SOURCE = ".env";
 
@@ -30,16 +36,37 @@ export function dotenvRows(text: string): Variable[] {
   return [...parseDotenv(text)].map(([name, value]) => ({ name, value }));
 }
 
+function dotenvLine(name: string, value: string): string {
+  const isAmbiguous = value !== value.trim() || QUOTED.test(value);
+  return `${name}=${isAmbiguous ? `"${value}"` : value}`;
+}
+
 export function serializeDotenv(rows: Variable[]): string {
   return rows
     .filter((row) => row.name.trim().length > 0)
-    .map((row) => {
-      const isAmbiguous =
-        row.value !== row.value.trim() || QUOTED.test(row.value);
-      const value = isAmbiguous ? `"${row.value}"` : row.value;
-      return `${row.name.trim()}=${value}`;
-    })
+    .map((row) => dotenvLine(row.name.trim(), row.value))
     .join("\n");
+}
+
+export function setDotenvValue(
+  text: string,
+  key: string,
+  value: string,
+): string {
+  const lines = text === "" ? [] : text.split("\n");
+  const isKeyLine = (line: string) => {
+    const trimmed = line.trim();
+    return (
+      !trimmed.startsWith("#") &&
+      trimmed.includes("=") &&
+      trimmed.slice(0, trimmed.indexOf("=")).trim() === key
+    );
+  };
+  return lines.some(isKeyLine)
+    ? lines
+        .map((line) => (isKeyLine(line) ? dotenvLine(key, value) : line))
+        .join("\n")
+    : [...lines, dotenvLine(key, value)].join("\n");
 }
 
 export function envValues(
@@ -76,20 +103,26 @@ function foldersAbove(
 export function effectiveEnv(
   tree: TreeNode[],
   rootText: string,
-  databaseId: string,
+  nodeId: string,
 ): EnvMap {
+  const above = foldersAbove(tree, nodeId) ?? [];
+  const parent = above.at(-1)?.children ?? tree;
+  const self = parent.find(
+    (node): node is FolderNode => node.id === nodeId && node.kind === "folder",
+  );
   const layers = [
-    { text: rootText, source: ROOT_SOURCE },
-    ...(foldersAbove(tree, databaseId) ?? []).map((folder) => ({
+    { text: rootText, source: ROOT_SOURCE, folderId: null },
+    ...[...above, ...(self ? [self] : [])].map((folder) => ({
       text: folder.dotenv ?? "",
       source: `${folder.name}/.env`,
+      folderId: folder.id,
     })),
   ];
   return new Map(
-    layers.flatMap(({ text, source }) =>
+    layers.flatMap(({ text, source, folderId }) =>
       [...parseDotenv(text)].map(([key, value]): [string, EnvEntry] => [
         key,
-        { value, source },
+        { value, source, folderId },
       ]),
     ),
   );

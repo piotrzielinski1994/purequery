@@ -29,7 +29,7 @@ export function FolderCard() {
 }
 
 function FolderEnvEditor({ id, saved }: { id: string; saved: string }) {
-  const { setFolderEnv, registerActiveEditor } = useWorkspace();
+  const { setFolderEnv, registerActiveEditor, envFor } = useWorkspace();
   const seedKey = `${id}:${saved}`;
   const [rows, setRows] = useState(() => dotenvRows(saved));
   const [seed, setSeed] = useState(seedKey);
@@ -60,5 +60,12 @@ function FolderEnvEditor({ id, saved }: { id: string; saved: string }) {
     return () => registerActiveEditor(null);
   }, [id, isDirty, isPaneFocused, registerActiveEditor]);
 
-  return <KeyValueGrid rows={rows} keyLabel="key" onChange={setRows} />;
+  return (
+    <KeyValueGrid
+      rows={rows}
+      keyLabel="key"
+      onChange={setRows}
+      highlight={{ env: envFor(id) }}
+    />
+  );
 }

@@ -1,6 +1,10 @@
 import { cn } from "@pziel/pureui";
 import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+  HighlightedInput,
+  type TokenHighlightContext,
+} from "@/components/workspace/highlighted-input";
 import type { Variable } from "@/lib/workspace/model";
 
 const BLANK: Variable = { name: "", value: "" };
@@ -19,10 +23,12 @@ export function KeyValueGrid({
   rows,
   keyLabel,
   onChange,
+  highlight,
 }: {
   rows: Variable[];
   keyLabel: "name" | "key";
   onChange: (rows: Variable[]) => void;
+  highlight?: TokenHighlightContext;
 }) {
   const [draft, setDraft] = useState<Variable[]>(rows);
 
@@ -85,16 +91,13 @@ export function KeyValueGrid({
                 className={input}
               />
             </div>
-            <div className={cell}>
-              <input
-                aria-label={`value ${index + 1}`}
+            <div className={cn(cell, "relative")}>
+              <HighlightedInput
+                ariaLabel={`value ${index + 1}`}
                 value={row.value}
                 placeholder={isBlankRow ? "value" : undefined}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) =>
-                  editCell(index, { value: event.target.value })
-                }
+                highlight={highlight}
+                onChange={(value) => editCell(index, { value })}
                 className={input}
               />
             </div>
