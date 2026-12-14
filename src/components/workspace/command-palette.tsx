@@ -5,6 +5,7 @@ import {
   CommandPalette as PaletteShell,
   type PaneActionId,
   paneCount,
+  useWindowController,
 } from "@pziel/pureui";
 import {
   PALETTE_COMMANDS,
@@ -25,7 +26,6 @@ import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeToggle } from "@/lib/theme/theme-context";
 import { toggleFullscreen } from "@/lib/window/toggle-fullscreen";
-import { useWindowController } from "@/lib/window/window-controller-context";
 
 type CommandPaletteProps = {
   open: boolean;

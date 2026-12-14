@@ -10,6 +10,7 @@ import {
   resolveFocusedPanel,
   runPaneAction,
   stepLayout,
+  useWindowController,
 } from "@pziel/pureui";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
@@ -32,7 +33,6 @@ import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeToggle } from "@/lib/theme/theme-context";
 import { toggleFullscreen } from "@/lib/window/toggle-fullscreen";
-import { useWindowController } from "@/lib/window/window-controller-context";
 import { connectionOf } from "@/lib/workspace/model";
 import {
   buildQuickOpenEntries,
