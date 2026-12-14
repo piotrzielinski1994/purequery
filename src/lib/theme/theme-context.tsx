@@ -1,7 +1,9 @@
 import {
+  APP_TOKENS,
   applyDefaults,
   applyThemeVars,
   ThemeProvider as BaseThemeProvider,
+  DEFAULT_THEME_COLORS,
   type ThemeContextValue,
   useTheme as useBaseTheme,
   useThemeOptional as useBaseThemeOptional,
@@ -11,7 +13,6 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { ThemeColors } from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
-import { APP_TOKENS, DEFAULT_THEME_COLORS } from "@/lib/theme/theme-defaults";
 
 const computeEffectiveColors = (colors: ThemeColors): ThemeColors =>
   applyDefaults(colors, DEFAULT_THEME_COLORS);

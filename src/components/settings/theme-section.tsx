@@ -1,7 +1,10 @@
 import {
+  APP_TOKENS,
   applyDefaults,
   Button,
+  DEFAULT_THEME_COLORS,
   diffOverrides,
+  EDITOR_TOKENS,
   useIsPaneFocused,
 } from "@pziel/pureui";
 import CodeMirror from "@uiw/react-codemirror";
@@ -15,11 +18,6 @@ import type {
   ThemeMode,
 } from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
-import {
-  APP_TOKENS,
-  DEFAULT_THEME_COLORS,
-  EDITOR_TOKENS,
-} from "@/lib/theme/theme-defaults";
 
 const MODES: { id: ThemeMode; label: string }[] = [
   { id: "light", label: "Light" },

@@ -1,8 +1,7 @@
-import { applyDefaults } from "@pziel/pureui";
+import { applyDefaults, DEFAULT_THEME_COLORS } from "@pziel/pureui";
 import { useMemo } from "react";
 import type { EditorColors } from "@/components/workspace/sql-editor-theme";
 import { useThemeOptional } from "@/lib/theme/theme-context";
-import { DEFAULT_THEME_COLORS } from "@/lib/theme/theme-defaults";
 import {
   highlightSql,
   type SqlSegmentKind,

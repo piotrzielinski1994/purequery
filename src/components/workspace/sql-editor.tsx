@@ -34,7 +34,12 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
-import { applyDefaults, editorFind, toCodeMirrorKey } from "@pziel/pureui";
+import {
+  applyDefaults,
+  DEFAULT_THEME_COLORS,
+  editorFind,
+  toCodeMirrorKey,
+} from "@pziel/pureui";
 import CodeMirror, { type BasicSetupOptions } from "@uiw/react-codemirror";
 import { Copy, PencilLine } from "lucide-react";
 import { useMemo } from "react";
@@ -50,7 +55,6 @@ import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeOptional } from "@/lib/theme/theme-context";
-import { DEFAULT_THEME_COLORS } from "@/lib/theme/theme-defaults";
 import type { EnvMap, EnvTarget } from "@/lib/workspace/dotenv";
 import { ENV_TOKEN } from "@/lib/workspace/env-tokens";
 import type { DbEngine, TableSchema, Variable } from "@/lib/workspace/model";
