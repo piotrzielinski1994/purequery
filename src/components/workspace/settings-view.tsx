@@ -1,4 +1,5 @@
 import {
+  createSonnerUpdateToastSink,
   ScrollArea,
   ShortcutsSection,
   Tabs,
@@ -24,7 +25,6 @@ import {
 import { useSettings } from "@/lib/settings/settings-context";
 import { SHORTCUT_ACTIONS, type ShortcutScope } from "@/lib/shortcuts/registry";
 import { findConflict, resolveShortcuts } from "@/lib/shortcuts/resolve";
-import { createSonnerUpdateToastSink } from "@/lib/updater/update-toast-sink";
 
 const SCOPE_LABELS: Record<ShortcutScope, string> = {
   global: "Global",
@@ -84,7 +84,7 @@ const SECTION_BODY = "max-w-3xl p-6";
 export function SettingsView() {
   const { settings, saveSettingsSection } = useSettings();
   const { controller, getVersion } = useUpdater();
-  const [sink] = useState(createSonnerUpdateToastSink);
+  const [sink] = useState(() => createSonnerUpdateToastSink(toast));
   const stored = settings.settingsSection;
   const section: SettingsSection =
     stored && SETTINGS_SECTIONS.includes(stored) ? stored : "theme";

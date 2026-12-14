@@ -1,4 +1,5 @@
 import {
+  createSonnerUpdateToastSink,
   type UpdateController,
   type UpdateInfo,
   UpdatesSection,
@@ -7,11 +8,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSonnerUpdateToastSink } from "@/lib/updater/update-toast-sink";
 
 // R18 consume-integration: purequery no longer owns UpdatesSection - it renders
 // the hoisted pureui section wired with its REAL sonner sink
-// (createSonnerUpdateToastSink, untouched) plus the two one-shot messages routed
+// (pureui createSonnerUpdateToastSink over sonner's toast) plus the two one-shot messages routed
 // { info: toast, error: toast.error } so the FAILED message stays error-styled.
 // sonner is the observable boundary (mocked); the controller + version source are
 // injected as props from the SettingsPage call site (useUpdater()).
@@ -44,7 +44,7 @@ function renderSection(opts: {
     <UpdatesSection
       controller={controller}
       getVersion={async () => opts.version ?? "1.2.3"}
-      sink={createSonnerUpdateToastSink()}
+      sink={createSonnerUpdateToastSink(toast)}
       notify={{ info: toast, error: toast.error }}
     />,
   );
