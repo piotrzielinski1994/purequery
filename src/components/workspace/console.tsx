@@ -1,14 +1,12 @@
 import {
   cn,
-  filterLogLines,
-  type HighlightSegment,
-  highlightLogSearch,
-  type LogLevel,
-  type LogLine,
+  LogsPanel,
+  LogsPanelList,
+  LogsPanelSearch,
   ScrollArea,
 } from "@pziel/pureui";
 import { Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import {
@@ -74,109 +72,6 @@ function clearForTab(
   return actions.clearConsole;
 }
 
-// The message text is ALWAYS muted grey regardless of level - only the level BADGE carries the
-// signal color (see LEVEL_BADGE_CLASS), so an error is identified by its red badge alone, not a
-// red-tinted line. The kv VALUES set their own text-foreground so they still stand out white.
-const LEVEL_BADGE_CLASS: Record<LogLevel, string> = {
-  error: "text-red-600 dark:text-red-400",
-  warn: "text-amber-600 dark:text-amber-400",
-  info: "text-blue-600 dark:text-blue-400",
-  debug: "text-muted-foreground",
-  trace: "text-muted-foreground",
-};
-
-// One application-log line: whole-line tint by level, muted timestamp, colored level badge, and the
-// message with its key=value pairs dimmed keys + accented values. Falls back to the raw text when
-// the line was unparseable (empty timestamp).
-function LogLineRow({ line }: { line: LogLine }) {
-  const parts = line.message.split(/(\s+)/);
-  return (
-    <li className="py-0.5 break-all text-muted-foreground">
-      {line.timestamp ? (
-        <span className="text-muted-foreground">{line.timestamp} </span>
-      ) : null}
-      <span className={cn("uppercase", LEVEL_BADGE_CLASS[line.level])}>
-        {line.level}
-      </span>{" "}
-      {parts.map((part, index) => {
-        const kv = part.match(/^([A-Za-z_]+)=(\S+)$/);
-        if (!kv) {
-          return <span key={index}>{part}</span>;
-        }
-        return (
-          <span key={index}>
-            <span className={KV_KEY_CLASS}>{kv[1]}=</span>
-            <span className={KV_VALUE_CLASS}>{kv[2]}</span>
-          </span>
-        );
-      })}
-    </li>
-  );
-}
-
-// key=value coloring shared by the log lines + the search overlay: keys orange, values white
-// (foreground), plain/bare text muted grey.
-const KV_KEY_CLASS = "text-orange-600 dark:text-orange-400";
-const KV_VALUE_CLASS = "text-foreground";
-
-const SEARCH_SEGMENT_CLASS: Record<HighlightSegment["kind"], string> = {
-  key: KV_KEY_CLASS,
-  value: KV_VALUE_CLASS,
-  plain: "text-muted-foreground",
-};
-
-// Shared box geometry for the search input + its highlight overlay - IDENTICAL padding/size/font on
-// both so the tinted text sits exactly under the real (transparent-text) input. The border lives
-// only on the input; the overlay is inset by the same 1px so text still aligns.
-const SEARCH_BOX =
-  "h-5 w-52 px-2 text-xs leading-5 whitespace-pre overflow-hidden";
-
-// The Logs search field with live field-key coloring. A plain <input> can't tint substrings, so a
-// mirrored highlight layer renders behind a transparent-text input (the input still owns the
-// caret/selection/typing). autoCapitalize/autoCorrect off so a mobile/IME keyboard never
-// upper-cases the first letter of a `field:value` query (design.md input rule).
-function LogSearchInput({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const segments = highlightLogSearch(value);
-  return (
-    <div className="relative bg-background">
-      <div
-        aria-hidden="true"
-        className={cn(
-          SEARCH_BOX,
-          "pointer-events-none absolute inset-0 flex items-center border border-transparent",
-        )}
-      >
-        {segments.map((segment, index) => (
-          <span key={index} className={SEARCH_SEGMENT_CLASS[segment.kind]}>
-            {segment.text}
-          </span>
-        ))}
-      </div>
-      <input
-        type="search"
-        aria-label="Search logs"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="level:error connection_id:db1 ..."
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        className={cn(
-          SEARCH_BOX,
-          "relative border bg-transparent text-transparent caret-foreground placeholder:text-muted-foreground focus:outline-none",
-        )}
-      />
-    </div>
-  );
-}
-
 export function Console() {
   const {
     consoleLines,
@@ -201,18 +96,6 @@ export function Console() {
   }, [pendingPanelFocus, consumePanelFocus]);
   const pendingCount = pendingEdits.length;
   const [tab, setTab] = useState<ConsoleTab>("log");
-  const [logSearch, setLogSearch] = useState("");
-  const filteredLogs = useMemo(
-    () => filterLogLines(logLines, logSearch, { kvFields: LOG_KV_FIELDS }),
-    [logLines, logSearch],
-  );
-  // Stick the Logs list to the bottom as new lines arrive (only while the Logs tab is open).
-  const logsEndRef = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (tab === "logs") {
-      logsEndRef.current?.scrollIntoView({ block: "end" });
-    }
-  }, [tab, filteredLogs.length]);
   // Auto-focus Changes on the first edit (0 -> 1) and History on each new run,
   // both only on the rising edge so manual tab choices otherwise stick.
   const [prevCount, setPrevCount] = useState(pendingCount);
@@ -240,179 +123,166 @@ export function Console() {
   }
 
   return (
-    <section
-      ref={sectionRef}
-      tabIndex={-1}
-      aria-label="Console"
-      className="flex h-full min-h-0 flex-col overflow-hidden bg-muted/30 font-mono text-xs outline-none"
-    >
-      <TabBar
-        ariaLabel="Console panels"
-        className="h-7"
-        trailing={
-          <div className="ml-auto flex items-center">
-            {tab === "logs" ? (
-              <LogSearchInput value={logSearch} onChange={setLogSearch} />
-            ) : null}
-            {clearTarget(
-              tab,
-              history.length,
-              pendingCount,
-              consoleLines.length,
-              logLines.length,
-            ) ? (
-              <button
-                type="button"
-                aria-label="Clear"
-                title="Clear"
-                onClick={clearForTab(tab, {
-                  clearHistory,
-                  discardAllPendingEdits,
-                  clearConsole,
-                  clearLogLines,
-                })}
-                className="px-3 py-1.5 text-muted-foreground hover:text-foreground"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
-        }
+    <LogsPanel lines={logLines} kvFields={LOG_KV_FIELDS}>
+      <section
+        ref={sectionRef}
+        tabIndex={-1}
+        aria-label="Console"
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-muted/30 font-mono text-xs outline-none"
       >
-        <Tab
-          isActive={tab === "history"}
-          onSelect={() => setTab("history")}
-          labelClassName="text-xs tracking-wide"
-        >
-          History{history.length > 0 ? ` (${history.length})` : ""}
-        </Tab>
-        <Tab
-          isActive={tab === "changes"}
-          onSelect={() => setTab("changes")}
-          labelClassName="text-xs tracking-wide"
-        >
-          Changes{pendingCount > 0 ? ` (${pendingCount})` : ""}
-        </Tab>
-        <Tab
-          isActive={tab === "log"}
-          onSelect={() => setTab("log")}
-          labelClassName="text-xs tracking-wide"
-        >
-          Console
-        </Tab>
-        <Tab
-          isActive={tab === "logs"}
-          onSelect={() => setTab("logs")}
-          labelClassName="text-xs tracking-wide"
-        >
-          Logs{logLines.length > 0 ? ` (${logLines.length})` : ""}
-        </Tab>
-      </TabBar>
-      {tab === "log" ? (
-        <ScrollArea key="log" className="min-h-0 flex-1">
-          <ul className="p-2">
-            {consoleLines.map((line, index) => (
-              <li
-                key={index}
-                className={cn(
-                  "py-0.5",
-                  line.startsWith("[error]")
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-muted-foreground",
-                )}
-              >
-                {line}
-              </li>
-            ))}
-          </ul>
-        </ScrollArea>
-      ) : tab === "changes" ? (
-        <ScrollArea key="changes" className="min-h-0 flex-1">
-          {pendingCount === 0 ? (
-            <p className="p-3 text-muted-foreground">No pending changes.</p>
-          ) : (
-            <ul aria-label="Pending changes">
-              {pendingEdits.map((edit) => (
-                <li
-                  key={edit.id}
-                  className="flex items-center gap-2 border-b px-3 py-1.5 last:border-b-0"
+        <TabBar
+          ariaLabel="Console panels"
+          className="h-7"
+          trailing={
+            <div className="ml-auto flex items-center">
+              {tab === "logs" ? (
+                <LogsPanelSearch placeholder="level:error connection_id:db1 ..." />
+              ) : null}
+              {clearTarget(
+                tab,
+                history.length,
+                pendingCount,
+                consoleLines.length,
+                logLines.length,
+              ) ? (
+                <button
+                  type="button"
+                  aria-label="Clear"
+                  title="Clear"
+                  onClick={clearForTab(tab, {
+                    clearHistory,
+                    discardAllPendingEdits,
+                    clearConsole,
+                    clearLogLines,
+                  })}
+                  className="px-3 py-1.5 text-muted-foreground hover:text-foreground"
                 >
-                  <SqlText
-                    sql={edit.sql}
-                    className="min-w-0 flex-1 break-all whitespace-pre-wrap"
-                  />
-                  <button
-                    type="button"
-                    aria-label={
-                      edit.kind === "cell"
-                        ? `Discard change to ${edit.column}`
-                        : `Discard ${edit.kind}`
-                    }
-                    onClick={() => discardPendingEdit(edit.id)}
-                    className="shrink-0 p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  <Trash2 className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+          }
+        >
+          <Tab
+            isActive={tab === "history"}
+            onSelect={() => setTab("history")}
+            labelClassName="text-xs tracking-wide"
+          >
+            History{history.length > 0 ? ` (${history.length})` : ""}
+          </Tab>
+          <Tab
+            isActive={tab === "changes"}
+            onSelect={() => setTab("changes")}
+            labelClassName="text-xs tracking-wide"
+          >
+            Changes{pendingCount > 0 ? ` (${pendingCount})` : ""}
+          </Tab>
+          <Tab
+            isActive={tab === "log"}
+            onSelect={() => setTab("log")}
+            labelClassName="text-xs tracking-wide"
+          >
+            Console
+          </Tab>
+          <Tab
+            isActive={tab === "logs"}
+            onSelect={() => setTab("logs")}
+            labelClassName="text-xs tracking-wide"
+          >
+            Logs{logLines.length > 0 ? ` (${logLines.length})` : ""}
+          </Tab>
+        </TabBar>
+        {tab === "log" ? (
+          <ScrollArea key="log" className="min-h-0 flex-1">
+            <ul className="p-2">
+              {consoleLines.map((line, index) => (
+                <li
+                  key={index}
+                  className={cn(
+                    "py-0.5",
+                    line.startsWith("[error]")
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </ScrollArea>
+        ) : tab === "changes" ? (
+          <ScrollArea key="changes" className="min-h-0 flex-1">
+            {pendingCount === 0 ? (
+              <p className="p-3 text-muted-foreground">No pending changes.</p>
+            ) : (
+              <ul aria-label="Pending changes">
+                {pendingEdits.map((edit) => (
+                  <li
+                    key={edit.id}
+                    className="flex items-center gap-2 border-b px-3 py-1.5 last:border-b-0"
                   >
-                    <X className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </ScrollArea>
-      ) : tab === "logs" ? (
-        <ScrollArea key="logs" className="min-h-0 flex-1">
-          {logLines.length === 0 ? (
-            <p className="p-3 text-muted-foreground">
-              No application logs yet this session.
-            </p>
-          ) : filteredLogs.length === 0 ? (
-            <p className="p-3 text-muted-foreground">No matching log lines.</p>
-          ) : (
-            <ul aria-label="Application logs" className="p-2">
-              {filteredLogs.map((line, index) => (
-                <LogLineRow key={index} line={line} />
-              ))}
-              <li ref={logsEndRef} aria-hidden="true" />
-            </ul>
-          )}
-        </ScrollArea>
-      ) : (
-        <ScrollArea key="history" className="min-h-0 flex-1">
-          {history.length === 0 ? (
-            <p className="p-3 text-muted-foreground">
-              No queries run yet this session.
-            </p>
-          ) : (
-            <ul aria-label="Query history">
-              {history.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex flex-col gap-0.5 border-b px-3 py-1.5 last:border-b-0"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        entry.status === "success"
-                          ? "text-green-600 dark:text-green-400"
-                          : "text-red-600 dark:text-red-400",
-                      )}
+                    <SqlText
+                      sql={edit.sql}
+                      className="min-w-0 flex-1 break-all whitespace-pre-wrap"
+                    />
+                    <button
+                      type="button"
+                      aria-label={
+                        edit.kind === "cell"
+                          ? `Discard change to ${edit.column}`
+                          : `Discard ${edit.kind}`
+                      }
+                      onClick={() => discardPendingEdit(edit.id)}
+                      className="shrink-0 p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
-                      {entry.status === "success" ? "OK" : "ERR"}
-                    </span>
-                    <span className="text-muted-foreground">{entry.at}</span>
-                    <span className="truncate text-muted-foreground">
-                      {entry.message}
-                    </span>
-                  </div>
-                  <SqlText
-                    sql={entry.sql}
-                    className="block break-all whitespace-pre-wrap"
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </ScrollArea>
-      )}
-    </section>
+                      <X className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ScrollArea>
+        ) : tab === "logs" ? (
+          <LogsPanelList key="logs" />
+        ) : (
+          <ScrollArea key="history" className="min-h-0 flex-1">
+            {history.length === 0 ? (
+              <p className="p-3 text-muted-foreground">
+                No queries run yet this session.
+              </p>
+            ) : (
+              <ul aria-label="Query history">
+                {history.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-col gap-0.5 border-b px-3 py-1.5 last:border-b-0"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          entry.status === "success"
+                            ? "text-green-600 dark:text-green-400"
+                            : "text-red-600 dark:text-red-400",
+                        )}
+                      >
+                        {entry.status === "success" ? "OK" : "ERR"}
+                      </span>
+                      <span className="text-muted-foreground">{entry.at}</span>
+                      <span className="truncate text-muted-foreground">
+                        {entry.message}
+                      </span>
+                    </div>
+                    <SqlText
+                      sql={entry.sql}
+                      className="block break-all whitespace-pre-wrap"
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ScrollArea>
+        )}
+      </section>
+    </LogsPanel>
   );
 }
