@@ -1,3 +1,4 @@
+import { parseLogLine } from "@pziel/pureui";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +10,6 @@ import {
   useWorkspace,
   WorkspaceProvider,
 } from "@/components/workspace/workspace-context";
-import { parseLogLine } from "@/lib/workspace/log-line";
 import type { TreeNode } from "@/lib/workspace/model";
 import {
   clearLogLines,

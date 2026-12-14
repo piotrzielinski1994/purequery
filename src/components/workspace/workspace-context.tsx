@@ -4,10 +4,12 @@ import {
   closePaneTab,
   focusedPane,
   focusPane as focusPaneIn,
+  type LogLine,
   openPaneTab as openTab,
   type PaneDirection,
   paneCount,
   paneInDirection,
+  parseLogLine,
   removePane,
   removeTabEverywhere,
   setSplitRatio,
@@ -45,7 +47,6 @@ import {
   setDotenvValue,
 } from "@/lib/workspace/dotenv";
 import type { WriteResult } from "@/lib/workspace/fs";
-import { type LogLine, parseLogLine } from "@/lib/workspace/log-line";
 import type {
   ConnectionConfig,
   ConnectionStatus,

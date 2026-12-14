@@ -1,4 +1,12 @@
-import { cn, ScrollArea } from "@pziel/pureui";
+import {
+  cn,
+  filterLogLines,
+  type HighlightSegment,
+  highlightLogSearch,
+  type LogLevel,
+  type LogLine,
+  ScrollArea,
+} from "@pziel/pureui";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SqlText } from "@/components/workspace/sql-text";
@@ -8,14 +16,19 @@ import {
   useLogLines,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
-import type { LogLevel, LogLine } from "@/lib/workspace/log-line";
-import {
-  filterLogLines,
-  type HighlightSegment,
-  highlightLogSearch,
-} from "@/lib/workspace/log-search";
 
 type ConsoleTab = "log" | "changes" | "history" | "logs";
+
+const LOG_KV_FIELDS = [
+  "connection_id",
+  "engine",
+  "kind",
+  "table",
+  "tables",
+  "rows",
+  "affected",
+  "statements",
+] as const;
 
 // Whether the active tab has clearable content (History entries / pending edits / Console log lines
 // / application log lines).
@@ -190,7 +203,7 @@ export function Console() {
   const [tab, setTab] = useState<ConsoleTab>("log");
   const [logSearch, setLogSearch] = useState("");
   const filteredLogs = useMemo(
-    () => filterLogLines(logLines, logSearch),
+    () => filterLogLines(logLines, logSearch, { kvFields: LOG_KV_FIELDS }),
     [logLines, logSearch],
   );
   // Stick the Logs list to the bottom as new lines arrive (only while the Logs tab is open).
