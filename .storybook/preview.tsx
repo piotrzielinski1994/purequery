@@ -1,8 +1,11 @@
-import { createNoopUpdateController, UpdaterProvider } from "@pziel/pureui";
+import {
+  createNoopUpdateController,
+  Toaster,
+  UpdaterProvider,
+} from "@pziel/pureui";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { AppProviders } from "@/app/providers";
-import { Toaster } from "@/components/ui/sonner";
 import { createInMemorySettingsStore } from "@/lib/settings/in-memory-store";
 import {
   DEFAULT_SETTINGS,
