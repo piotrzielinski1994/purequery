@@ -34,18 +34,18 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
-import { applyDefaults, toCodeMirrorKey } from "@pziel/pureui";
+import { applyDefaults, editorFind, toCodeMirrorKey } from "@pziel/pureui";
 import CodeMirror, { type BasicSetupOptions } from "@uiw/react-codemirror";
 import { Copy, PencilLine } from "lucide-react";
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
-import { editorFind } from "@/components/workspace/editor-find";
 import {
   type EditorColors,
   makeSqlChrome,
   makeSqlHighlight,
 } from "@/components/workspace/sql-editor-theme";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -837,7 +837,9 @@ export function SqlEditor({
       ...(singleLine ? [EditorState.transactionFilter.of(blockNewlines)] : []),
       // In-app find (Cmd+F): purequery-styled CM search panel. Full editor only - the single-line filter
       // row has nothing to search through.
-      ...(singleLine ? [] : [editorFind(findKey)]),
+      ...(singleLine
+        ? []
+        : [editorFind(findKey, { onOpen: () => log.info("sql: find open") })]),
       Prec.highest(
         keymap.of([
           {

@@ -14,9 +14,12 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
+  type DropIndicator,
   dragOverlayLabel,
   matchesAny,
   ScrollArea,
+  TreeDndProvider,
+  TreeNavProvider,
 } from "@pziel/pureui";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -28,11 +31,6 @@ import {
 } from "react";
 import { DeleteNodeDialog } from "@/components/workspace/delete-node-dialog";
 import { DeleteRequestProvider } from "@/components/workspace/delete-request-context";
-import {
-  type DropIndicator,
-  TreeDndProvider,
-} from "@/components/workspace/tree-dnd";
-import { TreeNavProvider } from "@/components/workspace/tree-nav";
 import { TreeRow } from "@/components/workspace/tree-row";
 import {
   useChrome,

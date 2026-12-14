@@ -6,6 +6,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
+  openContextMenuOnKey,
+  useTreeDnd,
+  useTreeNav,
 } from "@pziel/pureui";
 import { save } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronRight, Table } from "lucide-react";
@@ -19,11 +22,6 @@ import { toast } from "sonner";
 import { useRequestDelete } from "@/components/workspace/delete-request-context";
 import { EngineIcon } from "@/components/workspace/engine-icon";
 import { resolveForCommand } from "@/components/workspace/resolve-for-command";
-import { useTreeDnd } from "@/components/workspace/tree-dnd";
-import {
-  openContextMenuOnKey,
-  useTreeNav,
-} from "@/components/workspace/tree-nav";
 import { useConnectionActions } from "@/components/workspace/use-connection";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import { log, logError } from "@/lib/logging/log";

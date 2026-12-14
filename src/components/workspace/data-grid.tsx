@@ -5,6 +5,12 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
+  FindBar,
+  FindBarClose,
+  FindBarCount,
+  FindBarInput,
+  FindBarNext,
+  FindBarPrevious,
   matchesAny,
 } from "@pziel/pureui";
 import {
@@ -24,7 +30,6 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { FindBar } from "@/components/workspace/find-bar";
 import { toCsv, toJson } from "@/lib/export";
 import {
   type ExportFormat,
@@ -509,7 +514,13 @@ function DataGridImpl({
             onPrev={() => stepMatch(-1)}
             onClose={closeFind}
             onSubmit={(backwards) => stepMatch(backwards ? -1 : 1)}
-          />
+          >
+            <FindBarInput />
+            <FindBarCount />
+            <FindBarPrevious />
+            <FindBarNext />
+            <FindBarClose />
+          </FindBar>
         </div>
       ) : null}
       {/* Fixed layout + an explicit total width: the column sizes are authoritative, so a drag can

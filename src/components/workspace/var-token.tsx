@@ -1,12 +1,13 @@
-import { cn, Input } from "@pziel/pureui";
-import { Copy, PencilLine } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
 import {
+  cn,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
-} from "@/components/ui/hover-card";
+  Input,
+} from "@pziel/pureui";
+import { Copy, PencilLine } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import type { EnvEntry, EnvMap } from "@/lib/workspace/dotenv";
 import { envKeyOf } from "@/lib/workspace/env-tokens";

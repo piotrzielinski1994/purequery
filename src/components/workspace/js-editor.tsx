@@ -7,15 +7,15 @@ import { syntaxHighlighting } from "@codemirror/language";
 import { type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
-import { applyDefaults, toCodeMirrorKey } from "@pziel/pureui";
+import { applyDefaults, editorFind, toCodeMirrorKey } from "@pziel/pureui";
 import CodeMirror from "@uiw/react-codemirror";
 import { useMemo } from "react";
-import { editorFind } from "@/components/workspace/editor-find";
 import {
   type EditorColors,
   makeSqlChrome,
   makeSqlHighlight,
 } from "@/components/workspace/sql-editor-theme";
+import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -148,7 +148,7 @@ export function JsEditor({
       syntaxHighlighting(classHighlighter),
       makeSqlChrome(editorColors, isDark),
       EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
-      editorFind(findKey),
+      editorFind(findKey, { onOpen: () => log.info("sql: find open") }),
       Prec.highest(
         keymap.of([
           {

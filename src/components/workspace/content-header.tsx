@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  openContextMenuOnKey,
   useIsPaneDimmed,
 } from "@pziel/pureui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +20,6 @@ import { toast } from "sonner";
 import { EngineIcon } from "@/components/workspace/engine-icon";
 import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
-import { openContextMenuOnKey } from "@/components/workspace/tree-nav";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";

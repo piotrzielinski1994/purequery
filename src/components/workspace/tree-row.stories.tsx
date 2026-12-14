@@ -1,11 +1,8 @@
 import { DndContext } from "@dnd-kit/core";
+import { TreeDndProvider, type TreeDndState } from "@pziel/pureui";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { DeleteRequestProvider } from "@/components/workspace/delete-request-context";
-import {
-  TreeDndProvider,
-  type TreeDndState,
-} from "@/components/workspace/tree-dnd";
 import { TreeRow } from "@/components/workspace/tree-row";
 import {
   appDb,

@@ -1,13 +1,10 @@
 import { DndContext } from "@dnd-kit/core";
+import { TreeDndProvider, type TreeDndState } from "@pziel/pureui";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fixtureTree } from "@/components/workspace/__tests__/fixtures";
 import { DeleteRequestProvider } from "@/components/workspace/delete-request-context";
-import {
-  TreeDndProvider,
-  type TreeDndState,
-} from "@/components/workspace/tree-dnd";
 import { TreeRow } from "@/components/workspace/tree-row";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import type { TreeNode } from "@/lib/workspace/model";
