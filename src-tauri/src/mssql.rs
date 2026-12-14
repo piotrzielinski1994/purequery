@@ -21,7 +21,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
-use tiberius::time::chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime};
+use tiberius::time::chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use tiberius::{AuthMethod, Client, ColumnData, Config, EncryptionLevel, FromSql, Row};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex as TokioMutex;
@@ -432,7 +432,7 @@ pub fn cell_from_column(data: &ColumnData<'static>) -> Option<String> {
             .ok()
             .flatten()
             .map(|time| time.to_string()),
-        ColumnData::DateTimeOffset(_) => DateTime::<chrono::Utc>::from_sql(data)
+        ColumnData::DateTimeOffset(_) => DateTime::<Utc>::from_sql(data)
             .ok()
             .flatten()
             .map(|datetime| datetime.to_rfc3339()),

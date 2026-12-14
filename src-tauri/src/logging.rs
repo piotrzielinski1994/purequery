@@ -1,41 +1,8 @@
-// Pure helper for the per-launch log file stem. Takes already-decomposed
-// local-time date/time components so the test is fully deterministic - no clock,
-// no filesystem, no time crate. Returns "purequery-<YYYYMMDDHHMMSS>" (14 digits,
-// zero-padded), matching the docs/features/* folder timestamp convention.
-pub fn launch_log_name(
-    year: i32,
-    month: u32,
-    day: u32,
-    hour: u32,
-    minute: u32,
-    second: u32,
-) -> String {
-    format!("purequery-{year:04}{month:02}{day:02}{hour:02}{minute:02}{second:02}")
-}
+const LOGGING: pure_logging::LogConfig =
+    pure_logging::LogConfig::new("purequery", module_path!()).with_format(redacting_format);
 
-// Per-launch log file stem from the current local wall-clock. Local time (not
-// UTC) so the stamp matches the docs/features/* folder convention. Impure (reads
-// the clock); the formatting it delegates to is the pure, tested part above.
-pub fn current_launch_log_name() -> String {
-    use chrono::{Datelike, Local, Timelike};
-    let now = Local::now();
-    launch_log_name(
-        now.year(),
-        now.month(),
-        now.day(),
-        now.hour(),
-        now.minute(),
-        now.second(),
-    )
-}
-
-// Register file logging, best-effort. A fresh purequery-<YYYYMMDDHHMMSS>.log per launch
-// in the OS app-log dir (macOS ~/Library/Logs/com.pzielinski.purequery/). KeepAll + a
-// large size cap so a whole session lands in one file, never rotated away mid-run.
-// Logging is a side channel: if the log dir is unwritable we skip it and the app
-// still launches (the LogDir target would otherwise error out of app setup).
 fn redacting_format(
-    out: tauri_plugin_log::fern::FormatCallback,
+    out: pure_logging::FormatCallback,
     message: &std::fmt::Arguments,
     _record: &log::Record,
 ) {
@@ -46,58 +13,17 @@ fn redacting_format(
 }
 
 pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri_plugin_log::{Target, TargetKind};
-
-    let log_name = current_launch_log_name();
-    // `targets` REPLACES the builder's seeded defaults ([Stdout, LogDir{None}]);
-    // `target` would push, leaving a stray app-name `purequery.log` + a duplicate
-    // Stdout. We want exactly Stdout + our single per-launch file + the Webview
-    // target, which forwards every record to the frontend as a `log://log` event
-    // (F18 Session Logs tab, via attachLogger). Webview is ADDITIVE - the file
-    // still receives each line exactly once.
-    let plugin = tauri_plugin_log::Builder::new()
-        .targets([
-            Target::new(TargetKind::Stdout).format(redacting_format),
-            Target::new(TargetKind::LogDir {
-                file_name: Some(log_name.clone()),
-            })
-            .format(redacting_format),
-            Target::new(TargetKind::Webview).format(redacting_format),
-        ])
-        .level(log::LevelFilter::Info)
-        .level_for("purequery_lib", log::LevelFilter::Debug)
-        .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepAll)
-        .max_file_size(50_000_000)
-        .build();
-
-    if app.plugin(plugin).is_err() {
-        eprintln!("purequery: file logging disabled (log dir unwritable)");
-        return;
-    }
-    log::info!("purequery starting (log file {log_name}.log)");
+    pure_logging::init(app, &LOGGING);
 }
 
-// Frontend -> file-log bridge. The webview calls invoke("log_message", { level,
-// message }) and the line lands in the same per-launch file as the backend's own
-// log::info! calls. Best-effort on the FE side; here we just map the level.
 #[tauri::command]
 pub fn log_message(level: String, message: String) {
-    log::log!(log_level(&level), "{message}");
-}
-
-pub fn log_level(level: &str) -> log::Level {
-    match level {
-        "trace" => log::Level::Trace,
-        "debug" => log::Level::Debug,
-        "warn" => log::Level::Warn,
-        "error" => log::Level::Error,
-        _ => log::Level::Info,
-    }
+    pure_logging::log_message(&LOGGING, &level, &message);
 }
 
 // Structured `key=value` file-log lines, one per backend command invocation. Pure (no clock, no
 // I/O): the impure `Instant` timing + `log::` emission lives at the lib.rs dispatcher, mirroring
-// the launch_log_name pure/impure split above. Elapsed millis are passed in already computed.
+// the pure-logging launch_log_name pure/impure split. Elapsed millis are passed in already computed.
 pub fn format_connect_ok(id: &str, engine: &str, tables: usize, ms: u128) -> String {
     format!("connect connection_id={id} engine={engine} tables={tables} ({ms}ms)")
 }
@@ -157,7 +83,6 @@ mod tests {
     use super::{
         format_backup_err, format_backup_ok, format_connect_err, format_connect_ok,
         format_disconnect, format_mutations, format_query_err, format_query_ok, is_cancel_sentinel,
-        launch_log_name,
     };
 
     // behavior: backup-ok line reports engine, path, byte count and elapsed ms
@@ -235,50 +160,12 @@ mod tests {
         assert!(is_cancel_sentinel("__cancelled__"));
         assert!(!is_cancel_sentinel("connection refused"));
     }
-
-    // behavior
-    #[test]
-    fn should_format_launch_name_as_purequery_plus_14_digits() {
-        assert_eq!(
-            launch_log_name(2026, 6, 25, 22, 38, 47),
-            "purequery-20260625223847"
-        );
-    }
-
-    // behavior
-    #[test]
-    fn should_zero_pad_single_digit_fields() {
-        assert_eq!(launch_log_name(2026, 1, 2, 3, 4, 5), "purequery-20260102030405");
-    }
-
-    // behavior
-    #[test]
-    fn should_match_feature_folder_timestamp_shape() {
-        let name = launch_log_name(2026, 6, 25, 22, 38, 47);
-        let stamp = name
-            .strip_prefix("purequery-")
-            .expect("name must start with purequery-");
-        assert_eq!(stamp.len(), 14);
-        assert!(stamp.chars().all(|c| c.is_ascii_digit()));
-    }
 }
 
 // STACK-F1: leveled facade bridge + one generic line shape for every remaining #[tauri::command].
 #[cfg(test)]
 mod action_logging_tests {
-    use super::{format_db_err, format_db_ok, format_redactions, format_tx_unsupported, log_level};
-
-    // behavior (AC-002): each facade level maps to the same log::Level (no remap); trace has its own
-    // arm and an unknown level falls back to Info.
-    #[test]
-    fn should_map_each_facade_level_to_the_same_log_level() {
-        assert_eq!(log_level("trace"), log::Level::Trace);
-        assert_eq!(log_level("debug"), log::Level::Debug);
-        assert_eq!(log_level("info"), log::Level::Info);
-        assert_eq!(log_level("warn"), log::Level::Warn);
-        assert_eq!(log_level("error"), log::Level::Error);
-        assert_eq!(log_level("verbose"), log::Level::Info);
-    }
+    use super::{format_db_err, format_db_ok, format_redactions, format_tx_unsupported};
 
     // behavior (AC-024, TC-027): the ok line of every newly logged command is "db: <command>
     // <fields> <detail> (<ms>ms)" with whitespace-free key=value fields.
