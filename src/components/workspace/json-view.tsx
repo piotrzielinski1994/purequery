@@ -12,12 +12,12 @@ import {
 import CodeMirror, { type BasicSetupOptions } from "@uiw/react-codemirror";
 import { useEffect, useMemo, useState } from "react";
 import type { Cell } from "@/components/workspace/data-grid";
+import { EDITOR_FIND_OPTIONS } from "@/components/workspace/editor-find-options";
 import {
   type EditorColors,
   makeSqlChrome,
   makeSqlHighlight,
 } from "@/components/workspace/sql-editor-theme";
-import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -101,7 +101,7 @@ export function JsonView({ columns, rows, onSave }: JsonViewProps) {
       syntaxHighlighting(classHighlighter),
       makeSqlChrome(editorColors, isDark),
       EditorView.contentAttributes.of({ "aria-label": "Rows as JSON" }),
-      editorFind(findKey, { onOpen: () => log.info("sql: find open") }),
+      editorFind(findKey, EDITOR_FIND_OPTIONS),
     ],
     // editorColors/isDark derive from colorsKey; depending on the key is correct.
     // eslint-disable-next-line react-hooks/exhaustive-deps

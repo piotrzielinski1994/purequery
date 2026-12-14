@@ -15,12 +15,12 @@ import {
 } from "@pziel/pureui";
 import CodeMirror from "@uiw/react-codemirror";
 import { useMemo } from "react";
+import { EDITOR_FIND_OPTIONS } from "@/components/workspace/editor-find-options";
 import {
   type EditorColors,
   makeSqlChrome,
   makeSqlHighlight,
 } from "@/components/workspace/sql-editor-theme";
-import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -152,7 +152,7 @@ export function JsEditor({
       syntaxHighlighting(classHighlighter),
       makeSqlChrome(editorColors, isDark),
       EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
-      editorFind(findKey, { onOpen: () => log.info("sql: find open") }),
+      editorFind(findKey, EDITOR_FIND_OPTIONS),
       Prec.highest(
         keymap.of([
           {

@@ -45,12 +45,12 @@ import { Copy, PencilLine } from "lucide-react";
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
+import { EDITOR_FIND_OPTIONS } from "@/components/workspace/editor-find-options";
 import {
   type EditorColors,
   makeSqlChrome,
   makeSqlHighlight,
 } from "@/components/workspace/sql-editor-theme";
-import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
@@ -841,9 +841,7 @@ export function SqlEditor({
       ...(singleLine ? [EditorState.transactionFilter.of(blockNewlines)] : []),
       // In-app find (Cmd+F): purequery-styled CM search panel. Full editor only - the single-line filter
       // row has nothing to search through.
-      ...(singleLine
-        ? []
-        : [editorFind(findKey, { onOpen: () => log.info("sql: find open") })]),
+      ...(singleLine ? [] : [editorFind(findKey, EDITOR_FIND_OPTIONS)]),
       Prec.highest(
         keymap.of([
           {
