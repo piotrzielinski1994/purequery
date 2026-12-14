@@ -2,6 +2,8 @@ import type {
   AppTokenName,
   EditorTokenName,
   SettingsStore as GenericSettingsStore,
+  PanelLayout,
+  ThemeMode,
 } from "@pziel/pureui";
 
 import type { SplitOrientation } from "@/components/workspace/workspace-context";
@@ -12,13 +14,14 @@ import {
 import { safeNormalize } from "@/lib/shortcuts/resolve";
 import { mergePanes, type PanesState } from "@/lib/workspace/pane-state";
 
-export type PanelLayout = Record<string, number>;
-
 export type PanelGroupKey = "workspace" | "main" | "sql" | "script";
 
-export type ThemeMode = "light" | "dark" | "system";
-
-export type { AppTokenName, EditorTokenName } from "@pziel/pureui";
+export type {
+  AppTokenName,
+  EditorTokenName,
+  PanelLayout,
+  ThemeMode,
+} from "@pziel/pureui";
 
 // Sparse per-mode override maps. An absent key means "use the built-in default
 // for that token in that mode" (defaults live in @pziel/pureui DEFAULT_THEME_COLORS).
