@@ -1,4 +1,4 @@
-import { slugify, uniqueSlug } from "@pziel/pureui";
+import { type ReconcileRules, slugify, uniqueSlug } from "@pziel/pureui";
 import type { FolderNode, TreeNode } from "@/lib/workspace/model";
 import {
   dehydrateDatabase,
@@ -7,6 +7,11 @@ import {
 } from "@/lib/workspace/workspace";
 
 export type FileMap = Record<string, string>;
+
+export const WORKSPACE_FILE_RULES: ReconcileRules = {
+  managedFile: /(?:^|\/)folder\.json$|\.db\.json$|^purequery\.workspace\.json$/,
+  dotenv: "tree-owned",
+};
 
 export type DeserializeResult =
   | { ok: true; tree: TreeNode[]; skipped: string[] }

@@ -1,9 +1,12 @@
-import { matchesAny } from "@pziel/pureui";
+import {
+  findNode,
+  flattenSelectable,
+  locateNode,
+  type MoveTarget,
+  matchesAny,
+} from "@pziel/pureui";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 import type { TreeNode } from "@/lib/workspace/model";
-import type { MoveTarget } from "@/lib/workspace/move";
-import { findNode, locateNode } from "@/lib/workspace/tree-locate";
-import { flattenSelectable } from "@/lib/workspace/tree-select";
 
 // The visible rows in DFS order INCLUDING table leaves: a folder's children (and a
 // database's tables) are listed only when that node is expanded. This is the basis

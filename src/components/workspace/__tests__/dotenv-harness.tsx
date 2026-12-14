@@ -1,4 +1,4 @@
-import { createNoopFolderPicker } from "@pziel/pureui";
+import { createNoopFolderPicker, type WorkspaceFs } from "@pziel/pureui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { WorkspaceLoader } from "@/components/workspace/workspace-loader";
@@ -7,7 +7,6 @@ import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings/settings";
 import { SettingsProvider } from "@/lib/settings/settings-context";
 import { ThemeProvider } from "@/lib/theme/theme-context";
 import { type FileMap, MANIFEST } from "@/lib/workspace/disk-format";
-import type { WorkspaceFs } from "@/lib/workspace/fs";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 
 // Full-app harness for the .env feature: the real WorkspaceLoader reading an in-memory workspace

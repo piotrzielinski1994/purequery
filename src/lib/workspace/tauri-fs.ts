@@ -1,17 +1,22 @@
 import {
+  emptyDirsAfterRemoval,
+  parentDir,
+  planReconcile,
+  type ReadResult,
+  type WorkspaceFs,
+  type WriteResult,
+} from "@pziel/pureui";
+import {
   mkdir,
   readDir,
   readTextFile,
   remove,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
-import type { FileMap } from "@/lib/workspace/disk-format";
-import type { ReadResult, WorkspaceFs, WriteResult } from "@/lib/workspace/fs";
 import {
-  emptyDirsAfterRemoval,
-  parentDir,
-  planReconcile,
-} from "@/lib/workspace/reconcile";
+  type FileMap,
+  WORKSPACE_FILE_RULES,
+} from "@/lib/workspace/disk-format";
 
 const MANAGED_FILE =
   /(?:^|\/)folder\.json$|\.db\.json$|^purequery\.workspace\.json$|(?:^|\/)\.env$/;
@@ -52,7 +57,7 @@ async function writeOnce(
   const current: FileMap = {};
   // Fresh/unreadable target: treat as empty, write everything.
   await toResult(collect(rootPath, "", current));
-  const plan = planReconcile(current, files);
+  const plan = planReconcile(current, files, WORKSPACE_FILE_RULES);
   const written = await toResult(
     (async (): Promise<void> => {
       // Ensure the workspace root itself exists: a root-level file (the

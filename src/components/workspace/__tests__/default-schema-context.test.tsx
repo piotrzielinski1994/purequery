@@ -1,3 +1,4 @@
+import { findNode } from "@pziel/pureui";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import {
   useWorkspace,
   WorkspaceProvider,
 } from "@/components/workspace/workspace-context";
-import { findNode } from "@/lib/workspace/tree-edit";
 
 vi.mock("@/lib/tauri", () => ({
   connectDatabase: vi.fn(),

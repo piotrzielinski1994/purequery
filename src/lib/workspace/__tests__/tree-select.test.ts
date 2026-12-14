@@ -1,3 +1,4 @@
+import { flattenSelectable, rangeBetween } from "@pziel/pureui";
 import { describe, expect, it } from "vitest";
 import type {
   DatabaseNode,
@@ -5,11 +6,11 @@ import type {
   TableNode,
   TreeNode,
 } from "@/lib/workspace/model";
+
 // Imported before the module exists so RED fails on the missing module, not a
 // typo. flattenSelectable lists the selectable (folder/database) ids in visible
 // DFS order (children only under expanded folders; tables are never selectable);
 // rangeBetween slices the inclusive range used by shift-click.
-import { flattenSelectable, rangeBetween } from "@/lib/workspace/tree-select";
 
 const database = (id: string, tables: TableNode[] = []): DatabaseNode => ({
   kind: "database",

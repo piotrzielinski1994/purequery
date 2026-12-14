@@ -1,4 +1,9 @@
-import { type FolderPicker, type LogStream, matchesAny } from "@pziel/pureui";
+import {
+  type FolderPicker,
+  type LogStream,
+  matchesAny,
+  type WorkspaceFs,
+} from "@pziel/pureui";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
@@ -8,7 +13,6 @@ import type { Settings } from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { deserialize, serialize } from "@/lib/workspace/disk-format";
-import type { WorkspaceFs } from "@/lib/workspace/fs";
 import type { TreeNode } from "@/lib/workspace/model";
 
 type LoadState =

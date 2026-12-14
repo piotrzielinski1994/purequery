@@ -1,14 +1,15 @@
+import { planReconcile } from "@pziel/pureui";
 import { describe, expect, it } from "vitest";
 import {
   deserialize,
   type FileMap,
   MANIFEST,
   serialize,
+  WORKSPACE_FILE_RULES,
 } from "@/lib/workspace/disk-format";
 import { effectiveEnv } from "@/lib/workspace/dotenv";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 import type { TreeNode } from "@/lib/workspace/model";
-import { planReconcile } from "@/lib/workspace/reconcile";
 
 const MANIFEST_TEXT = JSON.stringify({ schemaVersion: 1, name: "W" });
 
@@ -145,7 +146,7 @@ describe("folder .env follows its folder (AC-012)", () => {
   it("should write the .env in the renamed folder directory and remove the old one if a folder is renamed", () => {
     const next = serialize(rename(load(current), "folder-f", "h"), "W");
 
-    const plan = planReconcile(current, next);
+    const plan = planReconcile(current, next, WORKSPACE_FILE_RULES);
 
     expect(next["h/.env"]).toBe("K=v");
     expect(plan.remove).toContain("f/.env");
@@ -167,7 +168,7 @@ describe("folder .env follows its folder (AC-012)", () => {
       "W",
     );
 
-    const plan = planReconcile(current, next);
+    const plan = planReconcile(current, next, WORKSPACE_FILE_RULES);
 
     expect(next["g/f/.env"]).toBe("K=v");
     expect(plan.remove).toContain("f/.env");
@@ -181,7 +182,7 @@ describe("folder .env follows its folder (AC-012)", () => {
       "W",
     );
 
-    const plan = planReconcile(current, next);
+    const plan = planReconcile(current, next, WORKSPACE_FILE_RULES);
 
     expect(plan.remove).toContain("f/.env");
     expectUnmanagedKept(plan);

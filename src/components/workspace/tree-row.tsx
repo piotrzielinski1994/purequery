@@ -6,6 +6,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
+  emptyZoneId,
   openContextMenuOnKey,
   useTreeDnd,
   useTreeNav,
@@ -39,7 +40,6 @@ import {
   type TableNode,
   type TreeNode,
 } from "@/lib/workspace/model";
-import { emptyZoneId } from "@/lib/workspace/tree-locate";
 import { visibleTables } from "@/lib/workspace/tree-schema";
 
 // Inline rename editor for a tree row (ported from requi). Commits on Enter/blur, cancels on

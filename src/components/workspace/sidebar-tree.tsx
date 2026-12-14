@@ -16,7 +16,13 @@ import {
   ContextMenuTrigger,
   type DropIndicator,
   dragOverlayLabel,
+  dropTarget,
+  findNode,
+  locateNode,
   matchesAny,
+  parseEmptyZoneId,
+  projectDropPosition,
+  rawDropTarget,
   ScrollArea,
   TreeDndProvider,
   TreeNavProvider,
@@ -42,14 +48,6 @@ import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type { TreeNode } from "@/lib/workspace/model";
-import {
-  dropTarget,
-  findNode,
-  locateNode,
-  parseEmptyZoneId,
-  projectDropPosition,
-  rawDropTarget,
-} from "@/lib/workspace/tree-locate";
 import { flattenVisible, resolveTreeKey } from "@/lib/workspace/tree-navigate";
 
 function pointerY(event: DragOverEvent): number | null {

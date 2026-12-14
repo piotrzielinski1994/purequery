@@ -1,5 +1,5 @@
 import { DndContext } from "@dnd-kit/core";
-import { TreeDndProvider, type TreeDndState } from "@pziel/pureui";
+import { emptyZoneId, TreeDndProvider, type TreeDndState } from "@pziel/pureui";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -8,7 +8,6 @@ import { DeleteRequestProvider } from "@/components/workspace/delete-request-con
 import { TreeRow } from "@/components/workspace/tree-row";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import type { TreeNode } from "@/lib/workspace/model";
-import { emptyZoneId } from "@/lib/workspace/tree-locate";
 
 vi.mock("@/lib/tauri", () => ({
   connectDatabase: vi.fn(),

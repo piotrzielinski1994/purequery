@@ -1,3 +1,4 @@
+import { flattenSelectable } from "@pziel/pureui";
 import { describe, expect, it } from "vitest";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import type {
@@ -17,7 +18,6 @@ import {
   resolveTreeKey,
   treeMoveTarget,
 } from "@/lib/workspace/tree-navigate";
-import { flattenSelectable } from "@/lib/workspace/tree-select";
 
 const database = (id: string, tables: TableNode[] = []): DatabaseNode => ({
   kind: "database",

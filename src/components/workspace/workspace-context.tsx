@@ -2,21 +2,28 @@ import {
   closePaneAllTabs as closeAllPaneTabs,
   closePaneOtherTabs as closeOtherPaneTabs,
   closePaneTab,
+  flattenSelectable,
   focusedPane,
   focusPane as focusPaneIn,
+  insertNode,
   type LogLine,
   type LogStream,
+  type MoveTarget,
+  moveNode as moveTreeNode,
+  moveNodes as moveTreeNodes,
   openPaneTab as openTab,
   type PaneDirection,
   paneCount,
   paneInDirection,
   parseLogLine,
+  rangeBetween,
   removePane,
   removeTabEverywhere,
   setSplitRatio,
   singlePane,
   splitPane as splitPaneIn,
   useLogStream,
+  type WriteResult,
 } from "@pziel/pureui";
 import {
   createContext,
@@ -47,7 +54,6 @@ import {
   serializeDotenv,
   setDotenvValue,
 } from "@/lib/workspace/dotenv";
-import type { WriteResult } from "@/lib/workspace/fs";
 import type {
   ConnectionConfig,
   ConnectionStatus,
@@ -64,11 +70,6 @@ import type {
 } from "@/lib/workspace/model";
 import { folderIds, SETTINGS_TAB_ID } from "@/lib/workspace/model";
 import {
-  type MoveTarget,
-  moveNode as moveTreeNode,
-  moveNodes as moveTreeNodes,
-} from "@/lib/workspace/move";
-import {
   canGoBack,
   canGoForward,
   currentEntry,
@@ -83,8 +84,6 @@ import {
   type PanesState,
   setDatabaseTab as setPaneDatabaseTab,
 } from "@/lib/workspace/pane-state";
-import { insertNode } from "@/lib/workspace/tree-edit";
-import { flattenSelectable, rangeBetween } from "@/lib/workspace/tree-select";
 
 // How a click adjusts the sidebar multi-selection: a plain click replaces it, a
 // Cmd/Ctrl click toggles one row, a Shift click selects the range from the
