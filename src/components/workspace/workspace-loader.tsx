@@ -1,10 +1,9 @@
-import { type FolderPicker, matchesAny } from "@pziel/pureui";
+import { type FolderPicker, type LogStream, matchesAny } from "@pziel/pureui";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { WorkspaceLayout } from "@/components/workspace/workspace-layout";
 import { log } from "@/lib/logging/log";
-import type { LogStream } from "@/lib/logging/log-stream";
 import type { Settings } from "@/lib/settings/settings";
 import { useSettings } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";

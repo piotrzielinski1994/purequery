@@ -1,3 +1,4 @@
+import type { LogStream } from "@pziel/pureui";
 import { invoke } from "@tauri-apps/api/core";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +10,6 @@ import {
 import { Console } from "@/components/workspace/console";
 import { WorkspaceProvider } from "@/components/workspace/workspace-context";
 import { log } from "@/lib/logging/log";
-import type { LogStream } from "@/lib/logging/log-stream";
 
 // TC-009 (AC-008): a line written through the REAL facade in a Tauri host reaches the Logs tab (via
 // the log stream the Rust Webview target feeds) and never the Console tab. The native boundary is

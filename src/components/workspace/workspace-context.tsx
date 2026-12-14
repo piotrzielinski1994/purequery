@@ -5,6 +5,7 @@ import {
   focusedPane,
   focusPane as focusPaneIn,
   type LogLine,
+  type LogStream,
   openPaneTab as openTab,
   type PaneDirection,
   paneCount,
@@ -15,6 +16,7 @@ import {
   setSplitRatio,
   singlePane,
   splitPane as splitPaneIn,
+  useLogStream,
 } from "@pziel/pureui";
 import {
   createContext,
@@ -29,7 +31,6 @@ import {
 import type { GroupImperativeHandle } from "react-resizable-panels";
 import { toast } from "sonner";
 import { log, logError } from "@/lib/logging/log";
-import { createNoopLogStream, type LogStream } from "@/lib/logging/log-stream";
 import { setLogRedactions } from "@/lib/logging/redact";
 import type {
   PanelGroupKey,
@@ -2182,27 +2183,7 @@ export function WorkspaceProvider({
     }
   }, [onTreeChange, tree]);
 
-  // Subscribe the injected log stream to appendLogLine once on mount (appendLogLine has stable
-  // identity). The subscribe resolves async, so an unsubscribe that lands after unmount is called
-  // immediately via the disposed flag. Defaults to the noop stream (browser/test).
-  useEffect(() => {
-    const stream = logStream ?? createNoopLogStream();
-    let disposed = false;
-    let unsubscribe: (() => void) | null = null;
-    stream.subscribe(appendLogLine).then((fn) => {
-      if (disposed) {
-        fn();
-        return;
-      }
-      unsubscribe = fn;
-    });
-    return () => {
-      disposed = true;
-      if (unsubscribe) {
-        unsubscribe();
-      }
-    };
-  }, [logStream, appendLogLine]);
+  useLogStream(logStream, appendLogLine);
 
   return (
     <WorkspaceContext.Provider value={value}>

@@ -1,3 +1,4 @@
+import type { LogStream } from "@pziel/pureui";
 import type { Decorator } from "@storybook/react-vite";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { type ComponentProps, useEffect, useRef } from "react";
@@ -11,7 +12,6 @@ import {
   useWorkspace,
   WorkspaceProvider,
 } from "@/components/workspace/workspace-context";
-import type { LogStream } from "@/lib/logging/log-stream";
 import type { QueryOutcome } from "@/lib/tauri";
 import {
   type ConnectCatalog,

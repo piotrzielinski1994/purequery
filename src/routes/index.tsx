@@ -1,12 +1,13 @@
-import { createNoopFolderPicker } from "@pziel/pureui";
+import {
+  createNoopFolderPicker,
+  createNoopLogStream,
+  createPluginLogStream,
+} from "@pziel/pureui";
 import { createRoute } from "@tanstack/react-router";
 import { isTauri } from "@tauri-apps/api/core";
+import { attachLogger } from "@tauri-apps/plugin-log";
 import { useState } from "react";
 import { WorkspaceLoader } from "@/components/workspace/workspace-loader";
-import {
-  createNoopLogStream,
-  createTauriLogStream,
-} from "@/lib/logging/log-stream";
 import { isDevBrowser } from "@/lib/runtime/environment";
 import { DEMO_WORKSPACE_PATH, demoFiles } from "@/lib/workspace/demo-seed";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
@@ -17,7 +18,9 @@ import { rootRoute } from "@/routes/__root";
 // Only the real Tauri host forwards backend log records to the webview; the dev-browser + jsdom
 // get the noop (attachLogger would have no plugin to talk to).
 function createLogStreamForEnv() {
-  return isTauri() ? createTauriLogStream() : createNoopLogStream();
+  return isTauri()
+    ? createPluginLogStream(attachLogger)
+    : createNoopLogStream();
 }
 
 // The real Tauri host reads/writes the picked workspace folder via plugin-fs + plugin-dialog; the
