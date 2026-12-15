@@ -173,4 +173,28 @@ describe("ThemeSection color editor", () => {
       expect(screen.getByTestId("popup-can-save")).toHaveTextContent("false");
     });
   });
+
+  // AC-012, TC-015 - side-effect-contract: a non-string token value blocks the
+  // save and nothing is persisted.
+  it("should block saving if a token value is not a string", async () => {
+    const user = userEvent.setup();
+    const { saved } = renderSection();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("popup-can-save")).toHaveTextContent("true");
+    });
+
+    await setDoc(
+      JSON.stringify({
+        light: { tokens: { primary: 42 }, editor: {} },
+        dark: { tokens: {}, editor: {} },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /fire shortcut/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("popup-can-save")).toHaveTextContent("false");
+    });
+    expect(saved.length).toBe(0);
+  });
 });
