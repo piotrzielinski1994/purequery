@@ -4,10 +4,10 @@ Briefing for Claude Code. Read [README.md](README.md) first - setup, commands, r
 
 ## Shell: this is a Windows checkout
 
-Check where the repo lives before running anything. A path under `/mnt/c/...` (plus `$OS_TYPE=windows`) means the toolchain - Node, npm, cargo, tauri - is the Windows one. Run every command through PowerShell, never WSL bash:
+Check where the repo lives before running anything. A path under `/mnt/c/...` (plus `$OS_TYPE=windows`) means the toolchain - Node, npm, cargo, tauri - is the Windows one. Run every command except `git` through PowerShell, never WSL bash: WSL tools on `/mnt/c` cross the slow WSL-Windows filesystem bridge. Single-quote the `-Command` text (in double quotes bash expands `$env` to nothing); `powershell.exe` starts in the current repo dir:
 
 ```bash
-powershell.exe -NoProfile -Command "$env:PATH='C:\Users\pzielinski\AppData\Local\mise\shims;'+$env:PATH; cd C:\Users\pzielinski\projects\private\purestack\purequery; npm run tauri:fast"
+powershell.exe -NoProfile -Command '$env:PATH="$env:LOCALAPPDATA\mise\shims;"+$env:PATH; npm run tauri:fast'
 ```
 
 Node, npm and cargo come from mise on Windows - a bare `powershell.exe` has no PATH entry for them, hence the prepend.
