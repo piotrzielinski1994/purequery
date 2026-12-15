@@ -1,5 +1,4 @@
 import {
-  createSonnerUpdateToastSink,
   ScrollArea,
   ShortcutsSection,
   Tabs,
@@ -9,7 +8,6 @@ import {
   UpdatesSection,
   useUpdater,
 } from "@pziel/pureui";
-import { useState } from "react";
 import { toast } from "sonner";
 import { EnvSection } from "@/components/settings/env-section";
 import { RowLimitSection } from "@/components/settings/row-limit-section";
@@ -25,6 +23,7 @@ import {
 import { useSettings } from "@/lib/settings/settings-context";
 import { SHORTCUT_ACTIONS, type ShortcutScope } from "@/lib/shortcuts/registry";
 import { findConflict, resolveShortcuts } from "@/lib/shortcuts/resolve";
+import { updateToastSink } from "@/lib/updater/update-toast-sink";
 
 const SCOPE_LABELS: Record<ShortcutScope, string> = {
   global: "Global",
@@ -84,7 +83,6 @@ const SECTION_BODY = "max-w-3xl p-6";
 export function SettingsView() {
   const { settings, saveSettingsSection } = useSettings();
   const { controller, getVersion } = useUpdater();
-  const [sink] = useState(() => createSonnerUpdateToastSink(toast));
   const stored = settings.settingsSection;
   const section: SettingsSection =
     stored && SETTINGS_SECTIONS.includes(stored) ? stored : "theme";
@@ -142,7 +140,7 @@ export function SettingsView() {
             <UpdatesSection
               controller={controller}
               getVersion={getVersion}
-              sink={sink}
+              sink={updateToastSink}
               notify={{ info: toast, error: toast.error }}
             />
           </div>
