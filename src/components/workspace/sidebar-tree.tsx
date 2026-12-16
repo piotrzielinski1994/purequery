@@ -35,6 +35,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useDatabaseActions } from "@/components/workspace/database-actions";
 import { DeleteNodeDialog } from "@/components/workspace/delete-node-dialog";
 import { DeleteRequestProvider } from "@/components/workspace/delete-request-context";
 import { TreeRow } from "@/components/workspace/tree-row";
@@ -42,10 +43,12 @@ import {
   useChrome,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { useRegisterActions, useViewActions } from "@/lib/actions/view-actions";
 import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
+import { actionTargetId } from "@/lib/workspace/action-target";
 import { isEditableTarget } from "@/lib/workspace/is-editable-target";
 import type { TreeNode } from "@/lib/workspace/model";
 import { flattenVisible, resolveTreeKey } from "@/lib/workspace/tree-navigate";
@@ -93,7 +96,9 @@ export function SidebarTree() {
     activeTabId,
     addDatabase,
     createFolder,
+    beginRename,
   } = useWorkspace();
+  const { toggleConnection, runBackup } = useDatabaseActions();
   const { pendingPanelFocus, consumePanelFocus } = useChrome();
   const shortcuts =
     useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
@@ -124,6 +129,17 @@ export function SidebarTree() {
     [selectedIds, tree],
   );
 
+  const requestDeleteSelected = useCallback(() => {
+    const selected = [...selectedIds]
+      .map((id) => findNode(tree, id))
+      .filter((found): found is TreeNode => found !== null);
+    if (selected.length === 0) {
+      log.info("tree: delete skipped reason=no-selection");
+      return;
+    }
+    log.info(`tree: delete requested count=${selected.length}`);
+    setPendingDelete(selected);
+  }, [selectedIds, tree]);
   // The delete-nodes binding (default Backspace; macOS delete sends Backspace) with a non-empty
   // selection opens the bulk confirm dialog, unless focus is in a text input. The PC forward-Delete
   // key is a fixed alias regardless of the rebindable Backspace default.
@@ -136,19 +152,46 @@ export function SidebarTree() {
       if (isEditableTarget(event.target) || selectedIds.size === 0) {
         return;
       }
-      const selected = [...selectedIds]
-        .map((id) => findNode(tree, id))
-        .filter((found): found is TreeNode => found !== null);
-      if (selected.length === 0) {
-        return;
-      }
       event.preventDefault();
-      log.info(`tree: delete requested count=${selected.length}`);
-      setPendingDelete(selected);
+      requestDeleteSelected();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedIds, tree, shortcuts]);
+  }, [selectedIds, shortcuts, requestDeleteSelected]);
+  useRegisterActions({ "delete-nodes": requestDeleteSelected });
+
+  // Single-target row actions (the row context menu's Rename / Connect / Backup / Edit .env) for the
+  // hotkeys + palette: they act on the one selected node, else the active tab, and log a skip when
+  // there is no fitting target.
+  const onTarget =
+    (
+      verb: string,
+      kind: TreeNode["kind"] | null,
+      run: (node: TreeNode) => void,
+    ) =>
+    () => {
+      const id = actionTargetId(selectedIds, activeTabId);
+      const node = id ? findNode(tree, id) : null;
+      if (!node || node.kind === "table" || (kind && node.kind !== kind)) {
+        log.info(`tree: ${verb} skipped reason=no-target`);
+        return;
+      }
+      run(node);
+    };
+  useViewActions({
+    "rename-node": onTarget("rename", null, (node) => beginRename(node.id)),
+    "toggle-connection": onTarget("connect", "database", (node) => {
+      if (node.kind === "database") {
+        toggleConnection(node);
+      }
+    }),
+    "backup-database": onTarget("backup", "database", (node) => {
+      if (node.kind === "database") {
+        void runBackup(node);
+      }
+    }),
+    "edit-folder-env": onTarget("env", "folder", (node) => openNode(node.id)),
+  });
 
   // Roving tabIndex: exactly one row is Tab-focusable - the active tab if it is a visible row, else
   // the first selected visible row, else the first visible row. The rest carry tabIndex=-1.

@@ -26,7 +26,11 @@ export type ShortcutActionId =
   | "nav-forward"
   | "close-tab"
   | "close-other-tabs"
+  | "close-all-tabs"
   | "save-active-editor"
+  | "commit-transaction"
+  | "rollback-transaction"
+  | "clear-console"
   | PaneActionId
   | "toggle-record-view"
   | "toggle-json-view"
@@ -34,9 +38,29 @@ export type ShortcutActionId =
   | "open-find"
   | "refresh-table"
   | "delete-rows"
+  | "add-row"
+  | "clone-rows"
+  | "undelete-rows"
+  | "edit-document"
+  | "copy-rows-csv"
+  | "copy-rows-json"
+  | "copy-rows-sql"
+  | "export-rows-csv"
+  | "export-rows-json"
+  | "load-more-rows"
+  | "save-table-changes"
+  | "discard-table-changes"
+  | "generate-mock-data"
   | "delete-nodes"
+  | "rename-node"
+  | "toggle-connection"
+  | "backup-database"
+  | "edit-folder-env"
   | "run-query"
   | "save-script"
+  | "cancel-query"
+  | "new-script"
+  | "delete-script"
   | "tree-nav-up"
   | "tree-nav-down"
   | "tree-nav-first"
@@ -119,6 +143,14 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     name: "Toggle console",
     description: "Show or hide the console panel.",
     defaultHotkey: "Mod+J",
+    scope: "global",
+  },
+  {
+    id: "clear-console",
+    name: "Clear console tab",
+    description:
+      "Clear the active console tab (History, Changes, Console or Logs).",
+    defaultHotkey: "Mod+Shift+K",
     scope: "global",
   },
   {
@@ -230,6 +262,29 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     scope: "tab",
   },
   {
+    id: "close-all-tabs",
+    name: "Close all tabs",
+    description: "Close every open tab.",
+    defaultHotkey: "Mod+Shift+W",
+    scope: "tab",
+  },
+  {
+    id: "commit-transaction",
+    name: "Commit transaction",
+    description:
+      "Review and commit the open transaction of the active manual-commit database.",
+    defaultHotkey: "Mod+Shift+Enter",
+    scope: "tab",
+  },
+  {
+    id: "rollback-transaction",
+    name: "Rollback transaction",
+    description:
+      "Roll back the open transaction of the active manual-commit database.",
+    defaultHotkey: "Mod+Shift+Backspace",
+    scope: "tab",
+  },
+  {
     id: "save-active-editor",
     name: "Save",
     description: "Save the active .env editor.",
@@ -281,10 +336,130 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     scope: "grid",
   },
   {
+    id: "add-row",
+    name: "Add row",
+    description: "Add a draft row to the open table.",
+    defaultHotkey: "Mod+I",
+    scope: "grid",
+  },
+  {
+    id: "clone-rows",
+    name: "Clone rows",
+    description: "Clone the selected rows as draft rows.",
+    defaultHotkey: "Mod+D",
+    scope: "grid",
+  },
+  {
+    id: "undelete-rows",
+    name: "Undo delete",
+    description: "Restore the selected rows that are marked for delete.",
+    defaultHotkey: "Mod+U",
+    scope: "grid",
+  },
+  {
+    id: "edit-document",
+    name: "Edit document",
+    description: "Edit the selected MongoDB document as JSON.",
+    defaultHotkey: "Mod+E",
+    scope: "grid",
+  },
+  {
+    id: "copy-rows-csv",
+    name: "Copy rows as CSV",
+    description: "Copy the selected rows to the clipboard as CSV.",
+    defaultHotkey: "Mod+Shift+C",
+    scope: "grid",
+  },
+  {
+    id: "copy-rows-json",
+    name: "Copy rows as JSON",
+    description: "Copy the selected rows to the clipboard as JSON.",
+    defaultHotkey: "Mod+Shift+Y",
+    scope: "grid",
+  },
+  {
+    id: "copy-rows-sql",
+    name: "Copy rows as SQL",
+    description: "Copy the selected rows as insert statements.",
+    defaultHotkey: "Mod+Shift+M",
+    scope: "grid",
+  },
+  {
+    id: "export-rows-csv",
+    name: "Export rows as CSV",
+    description: "Write the selected rows to a CSV file.",
+    defaultHotkey: "Mod+Shift+S",
+    scope: "grid",
+  },
+  {
+    id: "export-rows-json",
+    name: "Export rows as JSON",
+    description: "Write the selected rows to a JSON file.",
+    defaultHotkey: "Mod+Shift+X",
+    scope: "grid",
+  },
+  {
+    id: "load-more-rows",
+    name: "Load more rows",
+    description: "Fetch the next page of the open table.",
+    defaultHotkey: "Mod+L",
+    scope: "grid",
+  },
+  {
+    id: "save-table-changes",
+    name: "Save changes",
+    description: "Write the open table's pending edits to the database.",
+    defaultHotkey: "Mod+S",
+    scope: "grid",
+  },
+  {
+    id: "discard-table-changes",
+    name: "Discard changes",
+    description: "Discard the open table's pending edits.",
+    defaultHotkey: "Mod+Shift+D",
+    scope: "grid",
+  },
+  {
+    id: "generate-mock-data",
+    name: "Generate mock data",
+    description: "Open the mock data generator for the open table.",
+    defaultHotkey: "Mod+G",
+    scope: "grid",
+  },
+  {
     id: "delete-nodes",
     name: "Delete",
     description: "Delete the selected databases or folders.",
     defaultHotkey: "Backspace",
+    scope: "tree",
+  },
+  {
+    id: "rename-node",
+    name: "Rename",
+    description: "Rename the selected database or folder.",
+    defaultHotkey: "F2",
+    scope: "tree",
+  },
+  {
+    id: "toggle-connection",
+    name: "Connect / disconnect",
+    description:
+      "Connect the selected database, or disconnect it when it is connected.",
+    defaultHotkey: "Mod+Shift+O",
+    scope: "tree",
+  },
+  {
+    id: "backup-database",
+    name: "Backup database",
+    description: "Export the selected database to a file.",
+    defaultHotkey: "Mod+Shift+B",
+    scope: "tree",
+  },
+  {
+    id: "edit-folder-env",
+    name: "Edit folder .env",
+    description: "Open the .env editor of the selected folder.",
+    defaultHotkey: "Mod+Shift+E",
     scope: "tree",
   },
   {
@@ -299,6 +474,27 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     name: "Save script",
     description: "Save the active editor's script.",
     defaultHotkey: "Mod+S",
+    scope: "editor",
+  },
+  {
+    id: "cancel-query",
+    name: "Cancel query",
+    description: "Cancel the running query or script.",
+    defaultHotkey: "Mod+.",
+    scope: "editor",
+  },
+  {
+    id: "new-script",
+    name: "New script",
+    description: "Create a new untitled script in the active editor.",
+    defaultHotkey: "Mod+T",
+    scope: "editor",
+  },
+  {
+    id: "delete-script",
+    name: "Delete script",
+    description: "Delete the active saved script.",
+    defaultHotkey: "Mod+Alt+Backspace",
     scope: "editor",
   },
   {

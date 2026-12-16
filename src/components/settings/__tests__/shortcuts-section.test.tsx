@@ -89,10 +89,10 @@ describe("ShortcutsSection", () => {
 
   // C-02 - behavior: an overridden row shows the custom binding label as a chip.
   it("should show the override binding label if an override is set", async () => {
-    renderSection({ "toggle-sidebar": ["Mod+Shift+B"] });
+    renderSection({ "toggle-sidebar": ["Mod+Shift+H"] });
 
     expect(
-      await screen.findByText(formatForDisplay("Mod+Shift+B")),
+      await screen.findByText(formatForDisplay("Mod+Shift+H")),
     ).toBeInTheDocument();
   });
 });

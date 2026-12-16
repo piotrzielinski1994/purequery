@@ -11,7 +11,6 @@ import {
   useTreeDnd,
   useTreeNav,
 } from "@pziel/pureui";
-import { save } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronRight, Table } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -19,19 +18,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
+import { useDatabaseActions } from "@/components/workspace/database-actions";
 import { useRequestDelete } from "@/components/workspace/delete-request-context";
 import { EngineIcon } from "@/components/workspace/engine-icon";
-import { resolveForCommand } from "@/components/workspace/resolve-for-command";
 import { useConnectionActions } from "@/components/workspace/use-connection";
 import { useWorkspace } from "@/components/workspace/workspace-context";
-import { log, logError } from "@/lib/logging/log";
-import { backupDatabase, estimateBackupRows } from "@/lib/tauri";
-import {
-  backupFilters,
-  defaultBackupFileName,
-  MAX_BACKUP_ROWS,
-} from "@/lib/workspace/backup";
 import {
   type ConnectionStatus,
   connectionOf,
@@ -362,9 +353,9 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
     connectionStatus,
     setConnectionStatus,
     connections,
-    envFor,
   } = useWorkspace();
-  const { connect, disconnect, abortConnect } = useConnectionActions();
+  const { connect, abortConnect } = useConnectionActions();
+  const { toggleConnection, runBackup } = useDatabaseActions();
   const { rovingId, contextMenuBindings, registerRow, handleKeyDown } =
     useTreeNav();
   const requestDelete = useRequestDelete();
@@ -399,77 +390,6 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
       return;
     }
     handleKeyDown(node.id, event);
-  };
-
-  const toggleConnection = () => {
-    if (hasConnection) {
-      disconnect(node.id);
-      // Collapse on disconnect: a disconnected database renders no table children (they need a live
-      // connection), so an expanded chevron with nothing under it is misleading - and re-expanding
-      // to reconnect would otherwise need a redundant collapse first.
-      if (isExpanded) {
-        toggleExpand(node.id);
-      }
-      return;
-    }
-    connect(node.id, connectionOf(node));
-  };
-
-  // Export the database to a user-chosen file (native dump - no external tool: data-only INSERTs for
-  // Postgres/MySQL, a file copy for SQLite, Extended-JSON JSONL for MongoDB). Cancelling the save
-  // dialog is a no-op. Progress lands in the Logs tab (backend log stream); the outcome is a toast.
-  //
-  // Giant-DB guardrail: the native dump buffers the whole database in memory, so BEFORE the dialog
-  // we ask for a fast row estimate and hard-block a database over MAX_BACKUP_ROWS (no dialog, no
-  // dump). SQLite estimates 0 (its file-copy backup streams to disk, never gated).
-  const runBackup = async () => {
-    const config = resolveForCommand(
-      connectionOf(node),
-      envFor(node.id),
-      "backup:",
-      node.id,
-    );
-    if (config === null) {
-      return;
-    }
-    log.info(`backup: start database_id=${node.id} engine=${node.engine}`);
-    let estimate: number;
-    try {
-      estimate = await estimateBackupRows(config);
-    } catch (error) {
-      logError(`backup: failed database_id=${node.id}`, error);
-      toast.error(error instanceof Error ? error.message : String(error), {
-        duration: Infinity,
-      });
-      return;
-    }
-    if (estimate > MAX_BACKUP_ROWS) {
-      log.warn(`backup: blocked database_id=${node.id} rows=${estimate}`);
-      toast.error(
-        `${node.name} is too large to back up (~${estimate.toLocaleString()} rows, limit ${MAX_BACKUP_ROWS.toLocaleString()}). In-app backup buffers the whole database in memory.`,
-        { duration: Infinity },
-      );
-      return;
-    }
-    const path = await save({
-      defaultPath: defaultBackupFileName(node, new Date()),
-      filters: backupFilters(node.engine),
-    });
-    if (path === null) {
-      log.info(`backup: cancelled database_id=${node.id}`);
-      return;
-    }
-    toast.info(`Backing up ${node.name}...`);
-    try {
-      const summary = await backupDatabase(config, path);
-      log.info(`backup: done database_id=${node.id} path=${summary.path}`);
-      toast.success(`Backed up ${node.name} to ${summary.path}`);
-    } catch (error) {
-      logError(`backup: failed database_id=${node.id}`, error);
-      toast.error(error instanceof Error ? error.message : String(error), {
-        duration: Infinity,
-      });
-    }
   };
 
   // The chevron is first and foremost an expand/collapse toggle - it ALWAYS flips that. On top of
@@ -587,11 +507,11 @@ function DatabaseRow({ node, depth }: { node: DatabaseNode; depth: number }) {
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem onSelect={toggleConnection}>
+          <ContextMenuItem onSelect={() => toggleConnection(node)}>
             {hasConnection ? "Disconnect" : "Connect"}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem onSelect={() => void runBackup()}>
+          <ContextMenuItem onSelect={() => void runBackup(node)}>
             Backup...
           </ContextMenuItem>
           <ContextMenuSeparator />

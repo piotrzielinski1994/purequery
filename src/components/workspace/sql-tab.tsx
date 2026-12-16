@@ -1,5 +1,10 @@
 import type { EditorView } from "@codemirror/view";
-import { Button, matchesAny, ScrollArea } from "@pziel/pureui";
+import {
+  Button,
+  matchesAny,
+  ScrollArea,
+  useIsPaneFocused,
+} from "@pziel/pureui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +26,7 @@ import {
 } from "@/components/workspace/sql-editor";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { useRegisterActions, useViewActions } from "@/lib/actions/view-actions";
 import type { ExportFormat } from "@/lib/export-file";
 import { log, logError } from "@/lib/logging/log";
 import { isWriteMongo, isWriteSql } from "@/lib/script/dispatch";
@@ -193,6 +199,7 @@ function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
       const picked = rowIndices
         .map((index) => rows[index])
         .filter((row): row is Cell[] => row !== undefined);
+      log.info(`sql: copy format=${format} rows=${picked.length}`);
       copyRowsToClipboard(outcome.columns, picked, format);
     },
     [rows, outcome.columns],
@@ -203,6 +210,7 @@ function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
       const picked = rowIndices
         .map((index) => rows[index])
         .filter((row): row is Cell[] => row !== undefined);
+      log.info(`sql: export format=${format} rows=${picked.length}`);
       exportRowsToFile(outcome.columns, picked, format, "results");
     },
     [rows, outcome.columns],
@@ -219,6 +227,14 @@ function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
     [outcome.columns, outcome.columnTypes],
   );
 
+  const toggleRecordView = useCallback(() => {
+    wrapperRef.current?.focus();
+    setIsRecordView((current) => {
+      log.info(`sql: record view ${current ? "off" : "on"}`);
+      return !current;
+    });
+  }, []);
+
   // The grid-scope toggle-record-view binding (Tab), like the table card - but only while focus is
   // inside this result pane, so Tab in the SQL editor still indents. Focus moves to the wrapper
   // first: the focused grid/record element unmounts on toggle, and a second Tab must still land here.
@@ -233,15 +249,41 @@ function OutcomeGrid({ outcome }: { outcome: QueryOutcome }) {
         return;
       }
       event.preventDefault();
-      wrapper.focus();
-      setIsRecordView((current) => {
-        log.info(`sql: record view ${current ? "off" : "on"}`);
-        return !current;
-      });
+      toggleRecordView();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcuts]);
+  }, [shortcuts, toggleRecordView]);
+
+  // Selection row actions for the hotkeys + palette, same callbacks as the row menu.
+  const isPaneFocused = useIsPaneFocused();
+  const onSelection =
+    (verb: string, run: (rowIndices: number[]) => void) => () => {
+      const rowIndices = [...selection.selected].sort((a, b) => a - b);
+      if (rowIndices.length === 0) {
+        log.info(`sql: ${verb} skipped reason=no-selection`);
+        return;
+      }
+      run(rowIndices);
+    };
+  useViewActions(
+    {
+      "copy-rows-csv": onSelection("copy", (indices) =>
+        copyRows(indices, "CSV"),
+      ),
+      "copy-rows-json": onSelection("copy", (indices) =>
+        copyRows(indices, "JSON"),
+      ),
+      "export-rows-csv": onSelection("export", (indices) =>
+        exportRows(indices, "CSV"),
+      ),
+      "export-rows-json": onSelection("export", (indices) =>
+        exportRows(indices, "JSON"),
+      ),
+    },
+    { enabled: isPaneFocused },
+  );
+  useRegisterActions({ "toggle-record-view": toggleRecordView }, isPaneFocused);
 
   const recordIndex = Math.min(selection.anchor ?? 0, rows.length - 1);
 
@@ -560,6 +602,7 @@ function SqlPane({
   const canRun = isConnected && sql.trim().length > 0 && !run.isPending;
   const submit = async () => {
     if (!canRun) {
+      log.info(`sql: run skipped reason=not-ready database_id=${node.id}`);
       return;
     }
     const query = selectedOrAllSql(editorRef.current);
@@ -631,10 +674,12 @@ function SqlPane({
     run.mutate(effective);
   };
   const cancel = () => {
-    if (requestIdRef.current) {
-      log.info(`sql: cancel database_id=${node.id}`);
-      void cancelQuery(requestIdRef.current);
+    if (!requestIdRef.current) {
+      log.info(`sql: cancel skipped reason=not-running database_id=${node.id}`);
+      return;
     }
+    log.info(`sql: cancel database_id=${node.id}`);
+    void cancelQuery(requestIdRef.current);
   };
   // Read the live editor doc (like Run does), not the React `sql` state, so the saved SQL is exactly
   // what the user sees in the editor - the state can lag the editor between renders.
@@ -651,6 +696,7 @@ function SqlPane({
   // the active document, so the user types straight into it - no upfront name prompt.
   const newScript = () => {
     const name = untitledName(savedScripts.map((s) => s.name));
+    log.info(`sql: new script database_id=${node.id}`);
     if (saveScript(node.id, name, "")) {
       setActiveScript(node.id, name);
     }
@@ -701,6 +747,28 @@ function SqlPane({
       }
     }
   };
+  const deleteActiveScript = () => {
+    if (activeScript === null) {
+      log.info(
+        `sql: delete script skipped reason=no-script database_id=${node.id}`,
+      );
+      return;
+    }
+    removeScript(activeScript);
+  };
+  const isPaneFocused = useIsPaneFocused();
+  useViewActions(
+    { "cancel-query": cancel, "new-script": newScript },
+    { enabled: isPaneFocused, allowInEditable: true },
+  );
+  useViewActions(
+    { "delete-script": deleteActiveScript },
+    { enabled: isPaneFocused },
+  );
+  useRegisterActions(
+    { "run-query": () => void submit(), "save-script": save },
+    isPaneFocused,
+  );
 
   return (
     <HorizontalSplit

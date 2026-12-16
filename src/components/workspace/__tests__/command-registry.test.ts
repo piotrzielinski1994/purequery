@@ -13,6 +13,8 @@ const baseState: PaletteState = {
   canGoBack: false,
   canGoForward: false,
   paneCount: 1,
+  nodeTargetKind: null,
+  isManualCommit: false,
 };
 
 describe("pane palette commands", () => {

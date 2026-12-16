@@ -77,7 +77,7 @@ Both package manifests are updated automatically on every published Release: the
   folder wins), edited as key/value grids saved with Mod+S; resolved only at connect, backup and Run.
   The files hold secrets: gitignore them.
 - **Themes** - light/dark/system plus per-mode color overrides of the app + editor tokens.
-- **Keyboard shortcuts** - every action rebindable, scoped (global / tabs / grid / sidebar / editor);
+- **Keyboard shortcuts** - every action rebindable and in the command palette, scoped (global / tabs / grid / sidebar / editor);
   sparse overrides persist in `keymap.json`.
 
 ## Releases & auto-update

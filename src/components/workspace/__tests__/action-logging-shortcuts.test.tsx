@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   renderApp,
   waitForShell,
+  withManualCommit,
 } from "@/components/workspace/__tests__/action-logging-harness";
 import { __resetInFlightConnects } from "@/components/workspace/use-connection";
 import { WorkspaceLoader } from "@/components/workspace/workspace-loader";
@@ -21,7 +22,7 @@ import {
   SHORTCUT_ACTIONS,
   type ShortcutActionId,
 } from "@/lib/shortcuts/registry";
-import { executeSql, fetchTable } from "@/lib/tauri";
+import { executeSql, fetchTable, transactionState } from "@/lib/tauri";
 import { createInMemoryWorkspaceFs } from "@/lib/workspace/in-memory-fs";
 import {
   clearLogLines,
@@ -29,6 +30,7 @@ import {
   linesMatching,
 } from "@/test/log-capture";
 import { QueryWrapper } from "@/test/query-wrapper";
+import { USERS_ROWS } from "@/test/tauri-mock";
 
 vi.mock("@/lib/logging/log", async () =>
   (await import("@/test/log-capture")).createLogModuleMock(),
@@ -37,6 +39,10 @@ vi.mock("@/lib/logging/log", async () =>
 vi.mock("@/lib/tauri", async () =>
   (await import("@/test/tauri-mock")).createTauriMock(),
 );
+
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  save: vi.fn(() => Promise.resolve(null)),
+}));
 
 vi.mock("sonner", () => ({
   Toaster: () => null,
@@ -117,6 +123,35 @@ async function sqlScene() {
   renderApp({ openTabIds: ["db-app"], activeTabId: "db-app" });
   await waitForShell();
   await waitFor(() => expect(editorContent()).not.toBeNull());
+}
+
+// The table scene with users' first row (Ada) selected.
+async function selectedRowScene(user: User) {
+  await tableScene();
+  await user.click(gridRow("Ada"));
+}
+
+// The table scene with one draft row staged.
+async function draftRowScene() {
+  await tableScene();
+  press({ key: "i", ctrlKey: true });
+  await waitFor(() =>
+    expect(screen.getByRole("tab", { name: /^Changes/ })).toHaveTextContent(
+      "Changes (1)",
+    ),
+  );
+}
+
+// app_db in manual-commit mode with an open transaction (the Commit/Rollback toolbar shows).
+async function transactionScene() {
+  vi.mocked(transactionState).mockResolvedValueOnce(true);
+  renderApp({
+    openTabIds: ["db-app"],
+    activeTabId: "db-app",
+    tree: withManualCommit(),
+  });
+  await waitForShell();
+  await screen.findByRole("button", { name: "Rollback" });
 }
 
 // The sidebar with prod > team expanded, staging collapsed, no open tab.
@@ -544,6 +579,215 @@ const CASES: Case[] = [
     },
     line: /^sql: save script database_id=db-app\b/,
     effect: () => expect(vi.mocked(toast.success)).toHaveBeenCalled(),
+  },
+  {
+    id: "clear-console",
+    arrange: tableScene,
+    fire: () => press({ key: "K", ctrlKey: true, shiftKey: true }),
+    line: /^layout: console clear tab=history\b/,
+  },
+  {
+    id: "close-all-tabs",
+    arrange: tableScene,
+    fire: () => press({ key: "W", ctrlKey: true, shiftKey: true }),
+    line: /^tab: close all count=2\b/,
+    effect: () =>
+      expect(screen.queryByRole("tab", { name: "users" })).toBeNull(),
+  },
+  {
+    id: "commit-transaction",
+    arrange: transactionScene,
+    fire: () => press({ key: "Enter", ctrlKey: true, shiftKey: true }),
+    line: /^sql: commit review database_id=db-app\b/,
+    effect: () =>
+      expect(screen.getByText("Commit transaction")).toBeInTheDocument(),
+  },
+  {
+    id: "rollback-transaction",
+    arrange: transactionScene,
+    fire: () => press({ key: "Backspace", ctrlKey: true, shiftKey: true }),
+    line: /^sql: rollback database_id=db-app\b/,
+  },
+  {
+    id: "add-row",
+    arrange: tableScene,
+    fire: () => press({ key: "i", ctrlKey: true }),
+    line: /^table: stage kind=insert\b/,
+  },
+  {
+    id: "clone-rows",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "d", ctrlKey: true }),
+    line: /^table: stage kind=insert\b/,
+  },
+  {
+    id: "undelete-rows",
+    arrange: async (user) => {
+      await selectedRowScene(user);
+      focusGrid();
+      await user.keyboard("{Backspace}");
+      await waitFor(() =>
+        expect(gridRow("Ada").className).toMatch(/line-through|opacity/),
+      );
+      await user.click(gridRow("Ada"));
+    },
+    fire: () => press({ key: "u", ctrlKey: true }),
+    line: /^table: discard edit_id=tbl-users:delete:1\b/,
+  },
+  {
+    id: "edit-document",
+    arrange: async (user) => {
+      renderApp({
+        openTabIds: ["db-app", "tbl-users"],
+        activeTabId: "tbl-users",
+        config: {
+          engine: "mongodb",
+          host: "localhost",
+          port: 27017,
+          database: "app",
+          user: "",
+          password: "",
+        },
+      });
+      await waitForShell();
+      await screen.findByText("Ada");
+      await user.click(gridRow("Ada"));
+    },
+    fire: () => press({ key: "e", ctrlKey: true }),
+    line: /^table: edit document table_id=tbl-users row=0\b/,
+  },
+  {
+    id: "copy-rows-csv",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "C", ctrlKey: true, shiftKey: true }),
+    line: /^table: copy format=CSV rows=1\b/,
+  },
+  {
+    id: "copy-rows-json",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "Y", ctrlKey: true, shiftKey: true }),
+    line: /^table: copy format=JSON rows=1\b/,
+  },
+  {
+    id: "copy-rows-sql",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "M", ctrlKey: true, shiftKey: true }),
+    line: /^table: copy format=SQL rows=1\b/,
+  },
+  {
+    id: "export-rows-csv",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "S", ctrlKey: true, shiftKey: true }),
+    line: /^table: export format=CSV rows=1\b/,
+  },
+  {
+    id: "export-rows-json",
+    arrange: selectedRowScene,
+    fire: () => press({ key: "X", ctrlKey: true, shiftKey: true }),
+    line: /^table: export format=JSON rows=1\b/,
+  },
+  {
+    id: "load-more-rows",
+    arrange: async () => {
+      vi.mocked(fetchTable).mockResolvedValueOnce({
+        ...USERS_ROWS,
+        rows: Array.from({ length: 200 }, (_, index) => [
+          String(index + 1),
+          index === 0 ? "Ada" : `user ${index}`,
+        ]),
+      });
+      await tableScene();
+    },
+    fire: () => press({ key: "l", ctrlKey: true }),
+    line: /^table: fetch page table_id=tbl-users offset=200\b/,
+  },
+  {
+    id: "save-table-changes",
+    arrange: draftRowScene,
+    fire: () => press({ key: "s", ctrlKey: true }),
+    line: /^table: save table_id=tbl-users count=1\b/,
+  },
+  {
+    id: "discard-table-changes",
+    arrange: draftRowScene,
+    fire: () => press({ key: "D", ctrlKey: true, shiftKey: true }),
+    line: /^table: discard table_id=tbl-users count=1\b/,
+  },
+  {
+    id: "generate-mock-data",
+    arrange: tableScene,
+    fire: () => press({ key: "g", ctrlKey: true }),
+    line: /^mock: open\b/,
+    effect: () =>
+      expect(screen.getByLabelText("Mock data")).toBeInTheDocument(),
+  },
+  {
+    id: "rename-node",
+    arrange: async (user) => {
+      await treeScene();
+      await user.click(row("staging"));
+    },
+    fire: () => press({ key: "F2" }),
+    line: /^tree: rename start node_id=folder-staging\b/,
+    effect: () =>
+      expect(
+        screen.getByRole("textbox", { name: "Rename" }),
+      ).toBeInTheDocument(),
+  },
+  {
+    id: "toggle-connection",
+    arrange: async (user) => {
+      await treeScene();
+      await user.click(row("app_db"));
+    },
+    fire: () => press({ key: "O", ctrlKey: true, shiftKey: true }),
+    line: /^tree: disconnect database_id=db-app\b/,
+  },
+  {
+    id: "backup-database",
+    arrange: async (user) => {
+      await treeScene();
+      await user.click(row("app_db"));
+    },
+    fire: () => press({ key: "B", ctrlKey: true, shiftKey: true }),
+    line: /^backup: start database_id=db-app\b/,
+  },
+  {
+    id: "edit-folder-env",
+    arrange: async (user) => {
+      await treeScene();
+      await user.click(row("staging"));
+    },
+    fire: () => press({ key: "E", ctrlKey: true, shiftKey: true }),
+    line: /^tab: open node_id=folder-staging\b/,
+    effect: () => expect(tab("staging")).toBeInTheDocument(),
+  },
+  {
+    id: "cancel-query",
+    arrange: async (user) => {
+      vi.mocked(executeSql).mockReturnValueOnce(new Promise(() => {}));
+      await sqlScene();
+      focusEditor();
+      await user.keyboard("{Control>}{Enter}{/Control}");
+      await waitFor(() => expect(vi.mocked(executeSql)).toHaveBeenCalled());
+    },
+    fire: () => press({ key: ".", ctrlKey: true }),
+    line: /^sql: cancel database_id=db-app\b/,
+  },
+  {
+    id: "new-script",
+    arrange: sqlScene,
+    fire: () => press({ key: "t", ctrlKey: true }),
+    line: /^sql: new script database_id=db-app\b/,
+  },
+  {
+    id: "delete-script",
+    arrange: async () => {
+      await sqlScene();
+      (document.activeElement as HTMLElement | null)?.blur();
+    },
+    fire: () => press({ key: "Backspace", ctrlKey: true, altKey: true }),
+    line: /^sql: delete script database_id=db-app\b/,
   },
   {
     id: "tree-nav-up",

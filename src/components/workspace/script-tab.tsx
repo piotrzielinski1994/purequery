@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import { Button, ScrollArea } from "@pziel/pureui";
+import { Button, ScrollArea, useIsPaneFocused } from "@pziel/pureui";
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { JsEditor } from "@/components/workspace/js-editor";
 import { SaveScriptDialog } from "@/components/workspace/save-script-dialog";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { useRegisterActions, useViewActions } from "@/lib/actions/view-actions";
 import { log, logError } from "@/lib/logging/log";
 import { isWriteSql } from "@/lib/script/dispatch";
 import { type GridReturn, parseGridReturn } from "@/lib/script/result";
@@ -283,6 +284,7 @@ function ScriptPane({
 
   const submit = () => {
     if (!canRun) {
+      log.info(`script: run skipped reason=not-ready database_id=${node.id}`);
       return;
     }
     const view = editorRef.current;
@@ -348,6 +350,7 @@ function ScriptPane({
   const selectScript = (name: string) => setActiveJsScript(node.id, name);
   const newScript = () => {
     const name = untitledName(savedJsScripts.map((script) => script.name));
+    log.info(`script: new database_id=${node.id}`);
     if (saveJsScript(node.id, name, "")) {
       setActiveJsScript(node.id, name);
     }
@@ -391,6 +394,28 @@ function ScriptPane({
       }
     }
   };
+  const deleteActiveScript = () => {
+    if (activeScript === null) {
+      log.info(
+        `script: delete skipped reason=no-script database_id=${node.id}`,
+      );
+      return;
+    }
+    removeScript(activeScript);
+  };
+  const isPaneFocused = useIsPaneFocused();
+  useViewActions(
+    { "cancel-query": cancel, "new-script": newScript },
+    { enabled: isPaneFocused, allowInEditable: true },
+  );
+  useViewActions(
+    { "delete-script": deleteActiveScript },
+    { enabled: isPaneFocused },
+  );
+  useRegisterActions(
+    { "run-query": submit, "save-script": save },
+    isPaneFocused,
+  );
 
   return (
     <HorizontalSplit

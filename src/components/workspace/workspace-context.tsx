@@ -1544,6 +1544,7 @@ export function WorkspaceProvider({
       dirtyTabIds,
       saveActive: () => {
         if (!activeEditor) {
+          log.debug("tab: save skipped reason=no-editor");
           return;
         }
         if (activeEditor.isDirty) {
@@ -1654,7 +1655,10 @@ export function WorkspaceProvider({
         setRenamingNodeId(null);
       },
       renamingNodeId,
-      beginRename: (id) => setRenamingNodeId(id),
+      beginRename: (id) => {
+        log.info(`tree: rename start node_id=${id}`);
+        setRenamingNodeId(id);
+      },
       cancelRename: () => setRenamingNodeId(null),
       setDatabaseAccent: (id, color) => {
         log.info(`settings: accent database_id=${id} value=${color ?? "none"}`);

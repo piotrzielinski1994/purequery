@@ -17,6 +17,8 @@ describe("Open workspace palette command", () => {
         canGoBack: false,
         canGoForward: false,
         paneCount: 1,
+        nodeTargetKind: null,
+        isManualCommit: false,
       }),
     ).toBe(true);
   });

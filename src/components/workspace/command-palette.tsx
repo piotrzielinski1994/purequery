@@ -20,12 +20,14 @@ import {
   useStructureView,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { useRunAction } from "@/lib/actions/view-actions";
 import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
 import { resolveShortcuts } from "@/lib/shortcuts/resolve";
 import { useThemeToggle } from "@/lib/theme/theme-context";
 import { toggleFullscreen } from "@/lib/window/toggle-fullscreen";
+import { actionTargetId } from "@/lib/workspace/action-target";
 
 type CommandPaletteProps = {
   open: boolean;
@@ -95,7 +97,11 @@ export function CommandPalette({
     expandSelected,
     selectedIds,
     panes,
+    nodesById,
+    databaseIdByTableId,
+    saveActive,
   } = useWorkspace();
+  const runAction = useRunAction();
   const { toggleSidebar, toggleConsole } = useChrome();
   const { toggleJsonView } = useJsonView();
   const { toggleStructureView } = useStructureView();
@@ -158,6 +164,35 @@ export function CommandPalette({
     "open-find": () => triggerFind(effective["open-find"][0]),
     "panel-expand": () => onResizePanel(PANEL_RESIZE_STEP),
     "panel-shrink": () => onResizePanel(-PANEL_RESIZE_STEP),
+    "save-active-editor": saveActive,
+    "rename-node": () => runAction("rename-node"),
+    "toggle-connection": () => runAction("toggle-connection"),
+    "backup-database": () => runAction("backup-database"),
+    "edit-folder-env": () => runAction("edit-folder-env"),
+    "delete-nodes": () => runAction("delete-nodes"),
+    "run-query": () => runAction("run-query"),
+    "cancel-query": () => runAction("cancel-query"),
+    "save-script": () => runAction("save-script"),
+    "new-script": () => runAction("new-script"),
+    "delete-script": () => runAction("delete-script"),
+    "commit-transaction": () => runAction("commit-transaction"),
+    "rollback-transaction": () => runAction("rollback-transaction"),
+    "refresh-table": () => runAction("refresh-table"),
+    "add-row": () => runAction("add-row"),
+    "load-more-rows": () => runAction("load-more-rows"),
+    "save-table-changes": () => runAction("save-table-changes"),
+    "discard-table-changes": () => runAction("discard-table-changes"),
+    "clone-rows": () => runAction("clone-rows"),
+    "undelete-rows": () => runAction("undelete-rows"),
+    "edit-document": () => runAction("edit-document"),
+    "delete-rows": () => runAction("delete-rows"),
+    "copy-rows-csv": () => runAction("copy-rows-csv"),
+    "copy-rows-json": () => runAction("copy-rows-json"),
+    "copy-rows-sql": () => runAction("copy-rows-sql"),
+    "export-rows-csv": () => runAction("export-rows-csv"),
+    "export-rows-json": () => runAction("export-rows-json"),
+    "toggle-record-view": () => runAction("toggle-record-view"),
+    "clear-console": () => runAction("clear-console"),
     ...(Object.fromEntries(
       PANE_ACTION_IDS.map((id) => [id, () => onPaneAction(id)]),
     ) as Record<PaneActionId, () => void>),
@@ -173,6 +208,15 @@ export function CommandPalette({
       activeDatabaseTab === "query" ||
       activeDatabaseTab === "script");
   const isTableActive = activeNode?.kind === "table";
+  const targetId = actionTargetId(selectedIds, activeTabId);
+  const targetKind = targetId ? nodesById.get(targetId)?.kind : undefined;
+  const activeDatabaseId =
+    activeNode?.kind === "table"
+      ? databaseIdByTableId.get(activeNode.id)
+      : activeNode?.id;
+  const activeDatabase = activeDatabaseId
+    ? nodesById.get(activeDatabaseId)
+    : undefined;
   const state = {
     openTabCount: openTabIds.length,
     isSplitView,
@@ -181,6 +225,10 @@ export function CommandPalette({
     canGoBack,
     canGoForward,
     paneCount: paneCount(panes),
+    nodeTargetKind:
+      targetKind === "folder" || targetKind === "database" ? targetKind : null,
+    isManualCommit:
+      activeDatabase?.kind === "database" && activeDatabase.manualCommit,
   };
   const commands: PaletteCommand[] = PALETTE_COMMANDS.filter((def) =>
     def.when(state),

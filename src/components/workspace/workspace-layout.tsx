@@ -26,6 +26,7 @@ import {
   useQuickOpen,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { ActionsProvider } from "@/lib/actions/view-actions";
 import { log } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
@@ -73,6 +74,7 @@ export function WorkspaceLayout({
     setActiveTab,
     closeTab,
     closeOtherTabs,
+    closeAllTabs,
     goBack,
     goForward,
     saveActive,
@@ -233,6 +235,11 @@ export function WorkspaceLayout({
           closeOtherTabs(activeTabId);
         }
       },
+      "close-all-tabs": () => {
+        if (openTabIds.length > 0) {
+          closeAllTabs();
+        }
+      },
       "save-active-editor": saveActive,
       ...Object.fromEntries(
         PANE_ACTION_IDS.map((id) => [id, () => runPane(id)] as const),
@@ -268,6 +275,7 @@ export function WorkspaceLayout({
     setActiveTab,
     closeTab,
     closeOtherTabs,
+    closeAllTabs,
     goBack,
     goForward,
     saveActive,
@@ -279,7 +287,7 @@ export function WorkspaceLayout({
   ]);
 
   return (
-    <>
+    <ActionsProvider>
       {/* The group is rendered unconditionally and the content panel keeps a stable key+order so
           toggling the sidebar only adds/removes the sidebar panel - it never remounts <Main/> (and
           the open table grid). Swapping the whole group for a bare <div> used to unmount the grid,
@@ -334,6 +342,6 @@ export function WorkspaceLayout({
         onOpenChange={setIsFolderDialogOpen}
       />
       <CloseConfirmDialog />
-    </>
+    </ActionsProvider>
   );
 }

@@ -27,6 +27,35 @@ export type PaletteCommandId =
   | "open-find"
   | "panel-expand"
   | "panel-shrink"
+  | "save-active-editor"
+  | "rename-node"
+  | "toggle-connection"
+  | "backup-database"
+  | "edit-folder-env"
+  | "delete-nodes"
+  | "run-query"
+  | "cancel-query"
+  | "save-script"
+  | "new-script"
+  | "delete-script"
+  | "commit-transaction"
+  | "rollback-transaction"
+  | "refresh-table"
+  | "add-row"
+  | "load-more-rows"
+  | "save-table-changes"
+  | "discard-table-changes"
+  | "clone-rows"
+  | "undelete-rows"
+  | "edit-document"
+  | "delete-rows"
+  | "copy-rows-csv"
+  | "copy-rows-json"
+  | "copy-rows-sql"
+  | "export-rows-csv"
+  | "export-rows-json"
+  | "toggle-record-view"
+  | "clear-console"
   | PaneActionId;
 
 export type PaletteState = {
@@ -37,19 +66,32 @@ export type PaletteState = {
   canGoBack: boolean;
   canGoForward: boolean;
   paneCount: number;
+  // The kind of the node a single-target tree action applies to (see actionTargetId).
+  nodeTargetKind: "folder" | "database" | null;
+  isManualCommit: boolean;
 };
 
 import { PANE_SHORTCUT_ACTIONS, type PaneActionId } from "@pziel/pureui";
 import type { ShortcutActionId } from "@/lib/shortcuts/registry";
 
 // Palette command groups, in the order they render under their headings. Keeps the palette scannable
-// (Create / Tabs / View) instead of one flat mishmash.
-export type PaletteGroup = "Create" | "Tabs" | "Panes" | "View";
+// (Create / Tabs / Panes / Tree / Query / Table / View) instead of one flat mishmash.
+export type PaletteGroup =
+  | "Create"
+  | "Tabs"
+  | "Panes"
+  | "Tree"
+  | "Query"
+  | "Table"
+  | "View";
 
 export const PALETTE_GROUP_ORDER: readonly PaletteGroup[] = [
   "Create",
   "Tabs",
   "Panes",
+  "Tree",
+  "Query",
+  "Table",
   "View",
 ];
 
@@ -58,7 +100,7 @@ export type PaletteCommandDef = {
   name: string;
   group: PaletteGroup;
   // The registry action whose effective binding supplies the displayed hint;
-  // commands with no bound shortcut (e.g. new-tab, close-all-tabs) omit it.
+  // commands with no bound shortcut (e.g. new-tab) omit it.
   actionId?: ShortcutActionId;
   when: (state: PaletteState) => boolean;
 };
@@ -66,6 +108,9 @@ export type PaletteCommandDef = {
 const hasTabs = (state: PaletteState) => state.openTabCount >= 1;
 const hasMultipleTabs = (state: PaletteState) => state.openTabCount >= 2;
 const hasMultiplePanes = (state: PaletteState) => state.paneCount >= 2;
+const isTable = (state: PaletteState) => state.isTableActive;
+const hasRows = (state: PaletteState) =>
+  state.isTableActive || state.isSplitView;
 
 export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
   {
@@ -108,6 +153,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     id: "generate-mock-data",
     name: "Generate mock data",
     group: "Create",
+    actionId: "generate-mock-data",
     when: (state) => state.isTableActive,
   },
   {
@@ -156,6 +202,14 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     id: "close-all-tabs",
     name: "Close all tabs",
     group: "Tabs",
+    actionId: "close-all-tabs",
+    when: hasTabs,
+  },
+  {
+    id: "save-active-editor",
+    name: "Save editor",
+    group: "Tabs",
+    actionId: "save-active-editor",
     when: hasTabs,
   },
   ...PANE_SHORTCUT_ACTIONS.map(
@@ -167,6 +221,188 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
       when: action.id.startsWith("split-") ? () => true : hasMultiplePanes,
     }),
   ),
+  {
+    id: "rename-node",
+    name: "Rename selected",
+    group: "Tree",
+    actionId: "rename-node",
+    when: (state) => state.nodeTargetKind !== null,
+  },
+  {
+    id: "toggle-connection",
+    name: "Connect / disconnect database",
+    group: "Tree",
+    actionId: "toggle-connection",
+    when: (state) => state.nodeTargetKind === "database",
+  },
+  {
+    id: "backup-database",
+    name: "Backup database",
+    group: "Tree",
+    actionId: "backup-database",
+    when: (state) => state.nodeTargetKind === "database",
+  },
+  {
+    id: "edit-folder-env",
+    name: "Edit folder .env",
+    group: "Tree",
+    actionId: "edit-folder-env",
+    when: (state) => state.nodeTargetKind === "folder",
+  },
+  {
+    id: "delete-nodes",
+    name: "Delete selected",
+    group: "Tree",
+    actionId: "delete-nodes",
+    when: (state) => state.hasTreeSelection,
+  },
+  {
+    id: "run-query",
+    name: "Run query",
+    group: "Query",
+    actionId: "run-query",
+    when: (state) => state.isSplitView,
+  },
+  {
+    id: "cancel-query",
+    name: "Cancel query",
+    group: "Query",
+    actionId: "cancel-query",
+    when: (state) => state.isSplitView,
+  },
+  {
+    id: "save-script",
+    name: "Save script",
+    group: "Query",
+    actionId: "save-script",
+    when: (state) => state.isSplitView,
+  },
+  {
+    id: "new-script",
+    name: "New script",
+    group: "Query",
+    actionId: "new-script",
+    when: (state) => state.isSplitView,
+  },
+  {
+    id: "delete-script",
+    name: "Delete script",
+    group: "Query",
+    actionId: "delete-script",
+    when: (state) => state.isSplitView,
+  },
+  {
+    id: "commit-transaction",
+    name: "Commit transaction",
+    group: "Query",
+    actionId: "commit-transaction",
+    when: (state) => state.isManualCommit,
+  },
+  {
+    id: "rollback-transaction",
+    name: "Rollback transaction",
+    group: "Query",
+    actionId: "rollback-transaction",
+    when: (state) => state.isManualCommit,
+  },
+  {
+    id: "refresh-table",
+    name: "Refresh table",
+    group: "Table",
+    actionId: "refresh-table",
+    when: isTable,
+  },
+  {
+    id: "add-row",
+    name: "Add row",
+    group: "Table",
+    actionId: "add-row",
+    when: isTable,
+  },
+  {
+    id: "load-more-rows",
+    name: "Load more rows",
+    group: "Table",
+    actionId: "load-more-rows",
+    when: isTable,
+  },
+  {
+    id: "save-table-changes",
+    name: "Save table changes",
+    group: "Table",
+    actionId: "save-table-changes",
+    when: isTable,
+  },
+  {
+    id: "discard-table-changes",
+    name: "Discard table changes",
+    group: "Table",
+    actionId: "discard-table-changes",
+    when: isTable,
+  },
+  {
+    id: "clone-rows",
+    name: "Clone selected rows",
+    group: "Table",
+    actionId: "clone-rows",
+    when: isTable,
+  },
+  {
+    id: "undelete-rows",
+    name: "Undo delete of selected rows",
+    group: "Table",
+    actionId: "undelete-rows",
+    when: isTable,
+  },
+  {
+    id: "edit-document",
+    name: "Edit selected document",
+    group: "Table",
+    actionId: "edit-document",
+    when: isTable,
+  },
+  {
+    id: "delete-rows",
+    name: "Delete selected rows",
+    group: "Table",
+    actionId: "delete-rows",
+    when: isTable,
+  },
+  {
+    id: "copy-rows-csv",
+    name: "Copy selected rows as CSV",
+    group: "Table",
+    actionId: "copy-rows-csv",
+    when: hasRows,
+  },
+  {
+    id: "copy-rows-json",
+    name: "Copy selected rows as JSON",
+    group: "Table",
+    actionId: "copy-rows-json",
+    when: hasRows,
+  },
+  {
+    id: "copy-rows-sql",
+    name: "Copy selected rows as SQL",
+    group: "Table",
+    actionId: "copy-rows-sql",
+    when: isTable,
+  },
+  {
+    id: "export-rows-csv",
+    name: "Export selected rows as CSV",
+    group: "Table",
+    actionId: "export-rows-csv",
+    when: hasRows,
+  },
+  {
+    id: "export-rows-json",
+    name: "Export selected rows as JSON",
+    group: "Table",
+    actionId: "export-rows-json",
+    when: hasRows,
+  },
   {
     id: "toggle-sidebar",
     name: "Toggle sidebar",
@@ -238,6 +474,13 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     when: (state) => state.isTableActive,
   },
   {
+    id: "toggle-record-view",
+    name: "Toggle record view",
+    group: "View",
+    actionId: "toggle-record-view",
+    when: hasRows,
+  },
+  {
     id: "toggle-structure-view",
     name: "View table structure",
     group: "View",
@@ -249,6 +492,13 @@ export const PALETTE_COMMANDS: readonly PaletteCommandDef[] = [
     name: "Find",
     group: "View",
     actionId: "open-find",
+    when: () => true,
+  },
+  {
+    id: "clear-console",
+    name: "Clear console tab",
+    group: "View",
+    actionId: "clear-console",
     when: () => true,
   },
   {

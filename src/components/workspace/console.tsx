@@ -14,6 +14,8 @@ import {
   useLogLines,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { useViewActions } from "@/lib/actions/view-actions";
+import { log } from "@/lib/logging/log";
 
 type ConsoleTab = "log" | "changes" | "history" | "logs";
 
@@ -49,8 +51,9 @@ function clearTarget(
   return logCount > 0;
 }
 
-// The Clear action for the active tab: History clears history, Changes discards all pending edits,
-// Console (log) clears the script-output lines, Logs clears the application log lines.
+// The Clear action for the active tab: History clears history, Changes discards all pending edits
+// (which logs its own line), Console (log) clears the script-output lines, Logs clears the
+// application log lines.
 function clearForTab(
   tab: ConsoleTab,
   actions: {
@@ -60,16 +63,19 @@ function clearForTab(
     clearLogLines: () => void;
   },
 ): () => void {
-  if (tab === "history") {
-    return actions.clearHistory;
-  }
   if (tab === "changes") {
     return actions.discardAllPendingEdits;
   }
-  if (tab === "logs") {
-    return actions.clearLogLines;
-  }
-  return actions.clearConsole;
+  const clear =
+    tab === "history"
+      ? actions.clearHistory
+      : tab === "logs"
+        ? actions.clearLogLines
+        : actions.clearConsole;
+  return () => {
+    log.info(`layout: console clear tab=${tab}`);
+    clear();
+  };
 }
 
 export function Console() {
@@ -121,6 +127,26 @@ export function Console() {
     }
     setPrevLog(consoleLines.length);
   }
+  const canClear = clearTarget(
+    tab,
+    history.length,
+    pendingCount,
+    consoleLines.length,
+    logLines.length,
+  );
+  const clearActiveTab = () => {
+    if (!canClear) {
+      log.info(`layout: console clear skipped reason=empty tab=${tab}`);
+      return;
+    }
+    clearForTab(tab, {
+      clearHistory,
+      discardAllPendingEdits,
+      clearConsole,
+      clearLogLines,
+    })();
+  };
+  useViewActions({ "clear-console": clearActiveTab });
 
   return (
     <LogsPanel lines={logLines} kvFields={LOG_KV_FIELDS}>
@@ -138,23 +164,12 @@ export function Console() {
               {tab === "logs" ? (
                 <LogsPanelSearch placeholder="level:error connection_id:db1 ..." />
               ) : null}
-              {clearTarget(
-                tab,
-                history.length,
-                pendingCount,
-                consoleLines.length,
-                logLines.length,
-              ) ? (
+              {canClear ? (
                 <button
                   type="button"
                   aria-label="Clear"
                   title="Clear"
-                  onClick={clearForTab(tab, {
-                    clearHistory,
-                    discardAllPendingEdits,
-                    clearConsole,
-                    clearLogLines,
-                  })}
+                  onClick={clearActiveTab}
                   className="px-3 py-1.5 text-muted-foreground hover:text-foreground"
                 >
                   <Trash2 className="size-3.5" />

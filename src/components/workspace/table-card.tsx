@@ -49,6 +49,7 @@ import {
   useStructureView,
   useWorkspace,
 } from "@/components/workspace/workspace-context";
+import { useRegisterActions, useViewActions } from "@/lib/actions/view-actions";
 import type { ExportFormat } from "@/lib/export-file";
 import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
@@ -241,6 +242,10 @@ function TableView({
     [rows, EMPTY_SELECTION],
   );
 
+  const toggleRecordView = useCallback(() => {
+    log.info(`table: record view ${isRecordView ? "off" : "on"}`);
+    setIsRecordView((current) => !current);
+  }, [isRecordView]);
   useEffect(() => {
     if (!isPaneFocused) {
       return;
@@ -258,12 +263,11 @@ function TableView({
         return;
       }
       event.preventDefault();
-      log.info(`table: record view ${isRecordView ? "off" : "on"}`);
-      setIsRecordView((current) => !current);
+      toggleRecordView();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcuts, isRecordView, isPaneFocused]);
+  }, [shortcuts, toggleRecordView, isPaneFocused]);
 
   useEffect(() => {
     if (!isPaneFocused) {
@@ -307,6 +311,7 @@ function TableView({
       const selectedRows = rowIndices
         .map((index) => rows[index])
         .filter((row): row is Cell[] => row !== undefined);
+      log.info(`table: copy format=${format} rows=${selectedRows.length}`);
       copyRowsToClipboard(columns, selectedRows, format);
     },
     [columns, rows],
@@ -321,6 +326,74 @@ function TableView({
       exportRowsToFile(columns, selectedRows, format, exportBase ?? "results");
     },
     [columns, rows, exportBase],
+  );
+
+  // Row actions on the current selection for the hotkeys + palette (the row menu runs the same
+  // callbacks on the right-clicked row or its selection). An empty selection logs a skip.
+  const onSelection = (
+    verb: string,
+    run: ((rowIndices: number[]) => void) | undefined,
+  ) =>
+    run
+      ? () => {
+          const rowIndices = [...selection.selected].sort((a, b) => a - b);
+          if (rowIndices.length === 0) {
+            log.info(`table: ${verb} skipped reason=no-selection`);
+            return;
+          }
+          run(rowIndices);
+        }
+      : undefined;
+  useViewActions(
+    {
+      "copy-rows-csv": onSelection("copy", (indices) =>
+        copyRows(indices, "CSV"),
+      ),
+      "copy-rows-json": onSelection("copy", (indices) =>
+        copyRows(indices, "JSON"),
+      ),
+      "copy-rows-sql": onSelection("copy", onCopySql),
+      "export-rows-csv": onSelection(
+        "export",
+        exportBase ? (indices) => exportRows(indices, "CSV") : undefined,
+      ),
+      "export-rows-json": onSelection(
+        "export",
+        exportBase ? (indices) => exportRows(indices, "JSON") : undefined,
+      ),
+      "clone-rows": onSelection(
+        "clone",
+        onCloneRow
+          ? (indices) => {
+              indices.forEach(onCloneRow);
+            }
+          : undefined,
+      ),
+      "undelete-rows": onSelection(
+        "undelete",
+        onUndeleteRow
+          ? (indices) => {
+              indices.forEach(onUndeleteRow);
+            }
+          : undefined,
+      ),
+      "edit-document": onSelection(
+        "edit",
+        onEditDocument
+          ? (indices) => onEditDocument(selection.anchor ?? indices[0])
+          : undefined,
+      ),
+    },
+    { enabled: isPaneFocused },
+  );
+  // Palette only: their hotkeys keep the grid's own listeners (delete-rows needs grid focus,
+  // record view skips plain inputs).
+  useRegisterActions(
+    {
+      "toggle-record-view": toggleRecordView,
+      "delete-rows": onSelection("delete", onDeleteRows),
+    },
+    isPaneFocused,
   );
 
   const recordDataTypes = useMemo(
@@ -457,7 +530,7 @@ function LiveTable({
   } = useWorkspace();
   const { isStructureView, toggleStructureView } = useStructureView();
   const isPaneFocused = useIsPaneFocused();
-  const { isMockDataOpen, closeMockData } = useMockData();
+  const { isMockDataOpen, openMockData, closeMockData } = useMockData();
   // The structure toggle listener lives HERE, not in TableView, because turning the view on
   // unmounts TableView (StructureBranch replaces it) - a listener there would toggle one-way. Only
   // a live table has a Structure view, so LiveTable is the right always-mounted home for it.
@@ -737,6 +810,7 @@ function LiveTable({
       const picked = rowIndices
         .map((index) => gridRows[index])
         .filter((row): row is Cell[] => row !== undefined);
+      log.info(`table: copy format=SQL rows=${picked.length}`);
       copySqlToClipboard(
         rowsToInsertSql(preview, tableName, columnNames, picked),
         picked.length,
@@ -985,15 +1059,13 @@ function LiveTable({
     [pkIndex, rows, tableId, discardPendingEdit],
   );
 
-  if (isPending) {
-    return <p className="p-3 text-sm text-muted-foreground">Loading...</p>;
-  }
-  if (error) {
-    return <p className="p-3 text-sm text-destructive">{error.message}</p>;
-  }
-
   const save = async () => {
     if (readOnly) {
+      log.info(`table: save skipped reason=read-only table_id=${tableId}`);
+      return;
+    }
+    if (tableEdits.length === 0) {
+      log.info(`table: save skipped reason=no-changes table_id=${tableId}`);
       return;
     }
     const toPayload = (edit: PendingMutation): RowMutation[] => {
@@ -1082,6 +1154,7 @@ function LiveTable({
     if (!row) {
       return;
     }
+    log.info(`table: edit document table_id=${tableId} row=${rowIndex}`);
     const document = Object.fromEntries(
       columnNames.map((name, index) => {
         const cell = row[index] ?? null;
@@ -1235,6 +1308,38 @@ function LiveTable({
     return null;
   };
 
+  const discardTableEdits = () => {
+    log.info(`table: discard table_id=${tableId} count=${tableEdits.length}`);
+    discardPendingEditsForTable(tableId);
+  };
+  const loadMore = () => {
+    if (!hasNextPage || isFetchingNextPage) {
+      log.info(
+        `table: fetch page skipped reason=no-next-page table_id=${tableId}`,
+      );
+      return;
+    }
+    log.debug(`table: fetch page table_id=${tableId} offset=${savedRowCount}`);
+    fetchNextPage();
+  };
+  useViewActions(
+    {
+      "add-row": editable ? addRow : undefined,
+      "load-more-rows": loadMore,
+      "save-table-changes": () => void save(),
+      "discard-table-changes": discardTableEdits,
+      "generate-mock-data": openMockData,
+    },
+    { enabled: isPaneFocused && !isPending && !error },
+  );
+
+  if (isPending) {
+    return <p className="p-3 text-sm text-muted-foreground">Loading...</p>;
+  }
+  if (error) {
+    return <p className="p-3 text-sm text-destructive">{error.message}</p>;
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex min-h-0 flex-1 flex-col">
@@ -1325,12 +1430,7 @@ function LiveTable({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => {
-              log.debug(
-                `table: fetch page table_id=${tableId} offset=${savedRowCount}`,
-              );
-              fetchNextPage();
-            }}
+            onClick={loadMore}
             disabled={isFetchingNextPage}
             className="h-full rounded-none border-0 border-l border-l-border px-3"
           >
@@ -1357,12 +1457,7 @@ function LiveTable({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              log.info(
-                `table: discard table_id=${tableId} count=${tableEdits.length}`,
-              );
-              discardPendingEditsForTable(tableId);
-            }}
+            onClick={discardTableEdits}
             disabled={isSaving}
           >
             Discard
@@ -1493,31 +1588,13 @@ export function TableCard() {
     queryClient.invalidateQueries({ queryKey: ["table-structure", tableId] });
   };
 
-  // Grid-scope Refresh shortcut (default Mod+R). preventDefault so it never triggers a native webview
-  // reload; guarded by isEditableTarget so typing in the filter editor / a cell never refreshes.
-  const refreshShortcuts =
-    useSettingsOptional()?.settings.shortcuts ?? DEFAULT_SETTINGS.shortcuts;
-  useEffect(() => {
-    if (!tableId || !isPaneFocused) {
-      return;
-    }
-    const binding = resolveShortcuts(refreshShortcuts)["refresh-table"];
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesAny(event, binding)) {
-        return;
-      }
-      if (isEditableTarget(event.target)) {
-        return;
-      }
-      event.preventDefault();
-      log.info(`table: refresh table_id=${tableId}`);
-      queryClient.invalidateQueries({ queryKey: ["table-rows", tableId] });
-      queryClient.invalidateQueries({ queryKey: ["table-count", tableId] });
-      queryClient.invalidateQueries({ queryKey: ["table-structure", tableId] });
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tableId, refreshShortcuts, queryClient, isPaneFocused]);
+  // Grid-scope Refresh shortcut (default Mod+R) + palette command. preventDefault so it never triggers
+  // a native webview reload; guarded by isEditableTarget so typing in the filter editor / a cell never
+  // refreshes.
+  useViewActions(
+    { "refresh-table": refresh },
+    { enabled: Boolean(tableId) && isPaneFocused },
+  );
 
   if (activeNode?.kind !== "table") {
     return null;

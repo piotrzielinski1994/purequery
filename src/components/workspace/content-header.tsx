@@ -12,6 +12,7 @@ import {
   DialogTitle,
   openContextMenuOnKey,
   useIsPaneDimmed,
+  useIsPaneFocused,
 } from "@pziel/pureui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Folder, Plus, Settings, Table, X } from "lucide-react";
@@ -21,6 +22,7 @@ import { EngineIcon } from "@/components/workspace/engine-icon";
 import { SqlText } from "@/components/workspace/sql-text";
 import { Tab, TabBar } from "@/components/workspace/tab-bar";
 import { useWorkspace } from "@/components/workspace/workspace-context";
+import { useViewActions } from "@/lib/actions/view-actions";
 import { log, logError } from "@/lib/logging/log";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { useSettingsOptional } from "@/lib/settings/settings-context";
@@ -41,16 +43,11 @@ function ManualCommitControls({ databaseId }: { databaseId: string }) {
   const queryClient = useQueryClient();
   const { txStatements, clearTxStatements } = useWorkspace();
   const [isCommitOpen, setIsCommitOpen] = useState(false);
+  const isPaneFocused = useIsPaneFocused();
   const { data: isOpen } = useQuery({
     queryKey: ["tx-state", databaseId],
     queryFn: () => transactionState(databaseId),
   });
-
-  if (!isOpen) {
-    return null;
-  }
-
-  const statements = txStatements.get(databaseId) ?? [];
 
   const finish = async (
     run: (id: string) => Promise<void>,
@@ -74,20 +71,34 @@ function ManualCommitControls({ databaseId }: { databaseId: string }) {
     queryClient.invalidateQueries({ queryKey: ["table-rows"] });
     queryClient.invalidateQueries({ queryKey: ["table-count"] });
   };
+  const rollback = () => finish(rollbackTransaction, "Rolled back", "rollback");
+  const reviewCommit = () => {
+    log.info(`sql: commit review database_id=${databaseId}`);
+    setIsCommitOpen(true);
+  };
+  useViewActions(
+    {
+      "commit-transaction": reviewCommit,
+      "rollback-transaction": () => void rollback(),
+    },
+    { enabled: isPaneFocused && Boolean(isOpen), allowInEditable: true },
+  );
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const statements = txStatements.get(databaseId) ?? [];
 
   return (
     <div className="flex shrink-0 items-center gap-2 border-l px-3">
       <span className="font-mono text-xs text-amber-600 dark:text-amber-400">
         * uncommitted changes
       </span>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => finish(rollbackTransaction, "Rolled back", "rollback")}
-      >
+      <Button size="sm" variant="outline" onClick={rollback}>
         Rollback
       </Button>
-      <Button size="sm" onClick={() => setIsCommitOpen(true)}>
+      <Button size="sm" onClick={reviewCommit}>
         Commit
       </Button>
       <Dialog open={isCommitOpen} onOpenChange={setIsCommitOpen}>

@@ -10,7 +10,7 @@ import { createInMemorySettingsStore } from "@/lib/settings/in-memory-store";
 import { DEFAULT_SETTINGS } from "@/lib/settings/settings";
 import { SettingsProvider } from "@/lib/settings/settings-context";
 import { ThemeProvider } from "@/lib/theme/theme-context";
-import type { ConnectionConfig } from "@/lib/workspace/model";
+import type { ConnectionConfig, TreeNode } from "@/lib/workspace/model";
 
 // Full-app harness for the STACK-F1 trigger tests (palette, shortcuts, tab menus): the real
 // settings + theme + workspace providers around the real WorkspaceLayout, over the shared fixture
@@ -46,11 +46,25 @@ function NavProbe() {
   );
 }
 
+// The fixture tree with app_db switched to manual-commit mode (drives the Commit/Rollback toolbar).
+export function withManualCommit(nodes: TreeNode[] = fixtureTree): TreeNode[] {
+  return nodes.map((node) => {
+    if (node.kind === "folder") {
+      return { ...node, children: withManualCommit(node.children) };
+    }
+    return node.kind === "database" && node.id === "db-app"
+      ? { ...node, manualCommit: true }
+      : node;
+  });
+}
+
 export type AppOptions = {
   openTabIds?: string[];
   activeTabId?: string;
   expandedIds?: string[];
   connectedIds?: string[];
+  tree?: TreeNode[];
+  config?: ConnectionConfig;
 };
 
 export function renderApp(options: AppOptions = {}) {
@@ -67,13 +81,16 @@ export function renderApp(options: AppOptions = {}) {
       <SettingsProvider store={store}>
         <ThemeProvider>
           <WorkspaceProvider
-            tree={fixtureTree}
+            tree={options.tree ?? fixtureTree}
             initialOpenTabIds={options.openTabIds}
             initialActiveTabId={options.activeTabId}
             initialExpandedIds={
               options.expandedIds ?? ["folder-prod", "folder-team"]
             }
-            initialConnections={connectedIds.map((id) => [id, APP_DB_CONFIG])}
+            initialConnections={connectedIds.map((id) => [
+              id,
+              options.config ?? APP_DB_CONFIG,
+            ])}
             initialConnectionStatus={connectedIds.map((id) => [
               id,
               "connected",
