@@ -40,5 +40,5 @@ futures-util = "0.3"
 percent-encoding = "2"
 tokio = { version = "1", features = ["sync", "macros", "rt-multi-thread", "time", "process", "fs", "net"] }
 tokio-util = { version = "0.7", features = ["rt", "compat"] }
-pure-logging = { git = "https://github.com/piotrzielinski1994/pureui", tag = "pure-logging-v0.1.0" }
+pure-logging = { git = "https://github.com/piotrzielinski1994/pureui", tag = "pure-logging-v0.2.0" }
 pure-delta-update = { git = "https://github.com/piotrzielinski1994/pureui", tag = "pure-delta-update-v0.1.0" }

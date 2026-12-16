@@ -655,6 +655,7 @@ pub fn run() {
             estimate_backup_rows,
             backup_database,
             logging::log_message,
+            logging::read_launch_log,
             redact::set_log_redactions,
             delta_update::update_check,
             delta_update::update_install

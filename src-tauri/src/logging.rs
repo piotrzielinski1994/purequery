@@ -21,6 +21,11 @@ pub fn log_message(level: String, message: String) {
     pure_logging::log_message(&LOGGING, &level, &message);
 }
 
+#[tauri::command]
+pub async fn read_launch_log() -> Result<Vec<pure_logging::LogRecord>, String> {
+    pure_logging::read_launch_log(&LOGGING)
+}
+
 // Structured `key=value` file-log lines, one per backend command invocation. Pure (no clock, no
 // I/O): the impure `Instant` timing + `log::` emission lives at the lib.rs dispatcher, mirroring
 // the pure-logging launch_log_name pure/impure split. Elapsed millis are passed in already computed.

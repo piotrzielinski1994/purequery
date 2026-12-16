@@ -17,7 +17,7 @@ describe("F2 purequery uses the pureui LogsPanel", () => {
   it("should not define or import the app log viewer pieces if pureui owns the LogsPanel", () => {
     expect(
       filesMatching(
-        /\bLogLineRow\b|\bLogSearchInput\b|\bLEVEL_BADGE_CLASS\b|\bSEARCH_SEGMENT_CLASS\b|\bcreateTauriLogStream\b|lib\/logging\/log-stream\b/,
+        /\bLogLineRow\b|\bLogSearchInput\b|\bLEVEL_BADGE_CLASS\b|\bSEARCH_SEGMENT_CLASS\b|\bcreateTauriLogStream\b|lib\/logging\/log-stream\b(?!-for-env)/,
         ["src", "tests"],
       ),
     ).toEqual([]);

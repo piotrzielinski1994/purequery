@@ -1,7 +1,8 @@
+import { createPluginLogStream, type LogStream } from "@pziel/pureui";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   fixtureConsoleLines,
   fixtureTree,
@@ -340,5 +341,133 @@ describe("Console Logs tab (F18)", () => {
 
     await user.click(screen.getByRole("tab", { name: /logs/i }));
     expect(logItemTexts().some((t) => t.includes("bad filter"))).toBe(true);
+  });
+});
+
+const HISTORY_STARTING = {
+  message:
+    "[2026-12-16][10:00:00][purequery_lib::logging][INFO] purequery starting (log file purequery-20261216100000.log)",
+  level: 3,
+};
+const HISTORY_FAILED = {
+  message:
+    "[2026-12-16][10:00:01][purequery_lib::logging][ERROR] connect connection_id=db1 engine=postgres failed (40ms): connection refused",
+  level: 5,
+};
+const LIVE_LINE = {
+  message:
+    "[2026-12-16][10:00:02][purequery_lib::logging][INFO] sql: run database_id=db1",
+  level: 3,
+};
+
+// A launch log holding the starting + error lines, read back by the real pureui stream, plus one
+// live record the plugin pushes after the listener attaches.
+function launchLogStream() {
+  const readHistory = vi.fn(async () => [HISTORY_STARTING, HISTORY_FAILED]);
+  const attachLogger = async (
+    onRecord: (record: { message: string; level: number }) => void,
+  ) => {
+    setTimeout(() => onRecord(LIVE_LINE), 0);
+    return () => {};
+  };
+  return {
+    stream: createPluginLogStream(attachLogger, readHistory),
+    readHistory,
+  };
+}
+
+function historyRowKinds(texts: string[]): string[] {
+  return texts.map((text) =>
+    text.includes("purequery starting")
+      ? "starting"
+      : text.includes("connect connection_id=db1 engine=postgres")
+        ? "failed"
+        : text.includes("sql: run database_id=db1")
+          ? "live"
+          : "other",
+  );
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+function historyConsole(stream: LogStream, workspaceKey: string) {
+  return (
+    <WorkspaceProvider
+      key={workspaceKey}
+      tree={fixtureTree}
+      consoleLines={fixtureConsoleLines}
+      logStream={stream}
+    >
+      <Console />
+    </WorkspaceProvider>
+  );
+}
+
+describe("Console Logs tab launch log history (F9 AC-015, AC-016)", () => {
+  // behavior: TC-016
+  it("should show the launch log records oldest first with the error badge, then the live line, each once if the provider subscribes after they were written", async () => {
+    const user = userEvent.setup();
+    const { stream } = launchLogStream();
+    render(historyConsole(stream, "/ws/a"));
+    await user.click(screen.getByRole("tab", { name: /logs/i }));
+
+    await waitFor(() =>
+      expect(historyRowKinds(logItemTexts())).toEqual([
+        "starting",
+        "failed",
+        "live",
+      ]),
+    );
+    await settle();
+
+    expect(historyRowKinds(logItemTexts())).toEqual([
+      "starting",
+      "failed",
+      "live",
+    ]);
+    const failedRow = within(consoleRegion())
+      .getAllByRole("listitem")
+      .find((item) => item.textContent?.includes("connection refused"));
+    expect(
+      within(failedRow as HTMLElement).getByText(/^error$/i),
+    ).toBeInTheDocument();
+  });
+
+  // behavior: TC-017
+  it("should stay empty after Clear while mounted and show the whole launch log again if the provider remounts for another workspace", async () => {
+    const user = userEvent.setup();
+    const { stream, readHistory } = launchLogStream();
+    const view = render(historyConsole(stream, "/ws/a"));
+    await user.click(screen.getByRole("tab", { name: /logs/i }));
+    await waitFor(() =>
+      expect(historyRowKinds(logItemTexts())).toEqual([
+        "starting",
+        "failed",
+        "live",
+      ]),
+    );
+
+    await user.click(
+      within(consoleRegion()).getByRole("button", { name: /clear/i }),
+    );
+    await settle();
+
+    expect(logItemTexts()).toEqual([]);
+    expect(readHistory).toHaveBeenCalledTimes(1);
+
+    view.rerender(historyConsole(stream, "/ws/b"));
+    await user.click(screen.getByRole("tab", { name: /logs/i }));
+
+    await waitFor(() =>
+      expect(historyRowKinds(logItemTexts()).slice(0, 2)).toEqual([
+        "starting",
+        "failed",
+      ]),
+    );
+    expect(readHistory).toHaveBeenCalledTimes(2);
   });
 });
