@@ -1,6 +1,6 @@
 [package]
 name = "purequery"
-version = "0.3.1"
+version = "0.3.2"
 description = "purequery - a keyboard-driven, configurable desktop database client"
 authors = ["Piotr Zieliński"]
 edition = "2021"
