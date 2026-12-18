@@ -599,6 +599,13 @@ function SqlPane({
     },
   });
 
+  // Stamped with the active script: switching documents remounts a fresh editor with no selection.
+  const [selectionStamp, setSelectionStamp] = useState<{
+    script: string | null;
+    hasSelection: boolean;
+  }>({ script: activeScript, hasSelection: false });
+  const hasSelection =
+    selectionStamp.script === activeScript && selectionStamp.hasSelection;
   const canRun = isConnected && sql.trim().length > 0 && !run.isPending;
   const submit = async () => {
     if (!canRun) {
@@ -816,7 +823,7 @@ function SqlPane({
                       isConnected ? " ml-auto" : ""
                     }`}
                   >
-                    Run
+                    {hasSelection ? "Run*" : "Run"}
                   </Button>
                 )}
               </>
@@ -868,6 +875,9 @@ function SqlPane({
               onCreateEditor={(view) => {
                 editorRef.current = view;
               }}
+              onSelectionChange={(next) =>
+                setSelectionStamp({ script: activeScript, hasSelection: next })
+              }
             />
           </div>
         </div>

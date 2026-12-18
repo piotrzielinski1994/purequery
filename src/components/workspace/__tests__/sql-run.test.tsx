@@ -1,6 +1,12 @@
 import { EditorView } from "@codemirror/view";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Console } from "@/components/workspace/console";
@@ -167,6 +173,26 @@ describe("SqlTab run", () => {
         expect.any(String),
       );
     });
+  });
+
+  // behavior (the Run button reads "Run*" while a non-empty selection is set, "Run" otherwise)
+  it("should label the Run button Run* while a selection is set", async () => {
+    const { container } = renderSql({ connected: true });
+
+    const view = liveView(container);
+    const buffer = "SELECT 1;\nSELECT 2";
+    replaceDoc(view, buffer);
+    expect(screen.getByRole("button", { name: "Run" })).toBeInTheDocument();
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 0, head: 8 } });
+    });
+    expect(screen.getByRole("button", { name: "Run*" })).toBeInTheDocument();
+
+    act(() => {
+      view.dispatch({ selection: { anchor: 0 } });
+    });
+    expect(screen.getByRole("button", { name: "Run" })).toBeInTheDocument();
   });
 
   // behavior (a row-returning result renders a grid)

@@ -665,12 +665,16 @@ export function selectedOrAllSql(view: EditorView | null | undefined): string {
   if (!view) {
     return "";
   }
-  const { from, to } = view.state.selection.main;
-  const selected = view.state.sliceDoc(from, to);
+  const selected = selectedSql(view.state);
   if (selected.trim().length > 0) {
     return selected;
   }
   return view.state.doc.toString();
+}
+
+function selectedSql(state: EditorState): string {
+  const { from, to } = state.selection.main;
+  return state.sliceDoc(from, to);
 }
 
 type SqlEditorProps = {
@@ -683,6 +687,8 @@ type SqlEditorProps = {
   // signal handled so the browser's "save page" is suppressed.
   onSave?: () => void;
   onCreateEditor?: (view: EditorView) => void;
+  // Fires when the editor gains or loses a non-blank selection (the Run button reads "Run*" then).
+  onSelectionChange?: (hasSelection: boolean) => void;
   // A single-line editor (filter row): Enter submits, newlines are blocked, gutter/multiline off.
   singleLine?: boolean;
   ariaLabel?: string;
@@ -719,6 +725,7 @@ export function SqlEditor({
   onSubmit,
   onSave,
   onCreateEditor,
+  onSelectionChange,
   singleLine = false,
   ariaLabel = "SQL editor",
   placeholder,
@@ -898,6 +905,11 @@ export function SqlEditor({
       extensions={extensions}
       className={singleLine ? "w-full text-xs" : "h-full text-xs"}
       onCreateEditor={(view) => onCreateEditor?.(view)}
+      onUpdate={(update) => {
+        if (onSelectionChange && (update.selectionSet || update.docChanged)) {
+          onSelectionChange(selectedSql(update.state).trim().length > 0);
+        }
+      }}
     />
   );
 }
