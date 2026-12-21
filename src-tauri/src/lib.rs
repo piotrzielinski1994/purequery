@@ -7,6 +7,7 @@ mod loopback;
 mod mongo;
 mod mssql;
 mod redact;
+mod workspace_fs;
 
 use db::{
     apply_row_mutations, begin_transaction as begin_transaction_db,
@@ -602,6 +603,69 @@ async fn backup_database(
     result
 }
 
+async fn run_workspace_fs<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(job)
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|result| result)
+}
+
+fn log_workspace<T>(
+    level: log::Level,
+    verb: &str,
+    root: &str,
+    started: std::time::Instant,
+    result: &Result<T, String>,
+    detail: impl Fn(&T) -> String,
+) {
+    let ms = started.elapsed().as_millis();
+    match result {
+        Ok(value) => log::log!(
+            level,
+            "{}",
+            logging::format_workspace_ok(verb, root, &detail(value), ms)
+        ),
+        Err(error) => log::error!("{}", logging::format_workspace_err(verb, root, ms, error)),
+    }
+}
+
+// Reads the managed workspace files under `root` (relative path -> text) with std::fs, so any
+// folder the OS lets the user read works - no webview fs scope involved.
+#[tauri::command]
+async fn workspace_read(root: String) -> Result<workspace_fs::FileMap, String> {
+    let started = std::time::Instant::now();
+    let path = std::path::PathBuf::from(&root);
+    let result = run_workspace_fs(move || workspace_fs::read_workspace(&path)).await;
+    log_workspace(log::Level::Info, "read", &root, started, &result, |files| {
+        format!("files={}", files.len())
+    });
+    result
+}
+
+// Writes/removes workspace files under `root` (paths relative to it; `..`/absolute rejected).
+// Debug level on success: a rename writes once per keystroke.
+#[tauri::command]
+async fn workspace_apply(
+    root: String,
+    write: workspace_fs::FileMap,
+    remove: Vec<String>,
+    remove_dirs: Vec<String>,
+) -> Result<(), String> {
+    let started = std::time::Instant::now();
+    let counts = format!("written={} removed={}", write.len(), remove.len());
+    let path = std::path::PathBuf::from(&root);
+    let result = run_workspace_fs(move || {
+        workspace_fs::apply_workspace(&path, &write, &remove, &remove_dirs)
+    })
+    .await;
+    log_workspace(log::Level::Debug, "apply", &root, started, &result, |_| {
+        counts.clone()
+    });
+    result
+}
+
 // One file-log line per tx lifecycle command (begin/commit/rollback), mirroring log_query_outcome.
 fn log_transaction(
     verb: &str,
@@ -626,7 +690,6 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -654,6 +717,8 @@ pub fn run() {
             transaction_state,
             estimate_backup_rows,
             backup_database,
+            workspace_read,
+            workspace_apply,
             logging::log_message,
             logging::read_launch_log,
             redact::set_log_redactions,

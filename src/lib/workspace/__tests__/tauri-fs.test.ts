@@ -1,101 +1,57 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Fake the @tauri-apps/plugin-fs surface tauri-fs.ts uses. The fake models a real
-// filesystem closely enough to reproduce the "parent dir must exist before write"
-// failure: writeTextFile into a dir that was never mkdir-ed throws ENOENT.
+// Fake the two Rust commands tauri-fs.ts calls (workspace_read / workspace_apply) over an in-memory
+// disk, so the adapter's reconcile + write queue run without a webview.
 
-const dirs = new Set<string>();
-const fileContents = new Map<string, string>();
+const disk = new Map<string, string>();
+const calls: string[] = [];
 
-class Enoent extends Error {
-  constructor(path: string) {
-    super(`No such file or directory (os error 2): ${path}`);
-  }
-}
-
-function dirOf(path: string): string {
-  const slash = path.lastIndexOf("/");
-  return slash === -1 ? "" : path.slice(0, slash);
-}
-
-// readDir models a real directory listing over the fake fileContents/dirs: it returns the immediate
-// children (files + subdirs) of the queried absolute dir, so collect()'s recursion is exercised.
-function readDirEntries(absDir: string) {
-  const prefix = `${absDir}/`;
-  const files = new Set<string>();
-  const subdirs = new Set<string>();
-  for (const path of fileContents.keys()) {
-    if (!path.startsWith(prefix)) {
-      continue;
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn((command: string, args: Record<string, unknown>) => {
+    calls.push(command);
+    const root = args.root as string;
+    if (command === "workspace_read") {
+      if (root === FORBIDDEN_ROOT) {
+        return Promise.reject("Access is denied. (os error 5)");
+      }
+      const files: Record<string, string> = {};
+      for (const [path, content] of disk) {
+        if (path.startsWith(`${root}/`)) {
+          files[path.slice(root.length + 1)] = content;
+        }
+      }
+      return Promise.resolve(files);
     }
-    const rest = path.slice(prefix.length);
-    const slash = rest.indexOf("/");
-    if (slash === -1) {
-      files.add(rest);
-    } else {
-      subdirs.add(rest.slice(0, slash));
+    if (command === "workspace_apply") {
+      if (root === FORBIDDEN_ROOT) {
+        return Promise.reject("Access is denied. (os error 5)");
+      }
+      const write = args.write as Record<string, string>;
+      for (const [rel, content] of Object.entries(write)) {
+        disk.set(`${root}/${rel}`, content);
+      }
+      for (const rel of args.remove as string[]) {
+        disk.delete(`${root}/${rel}`);
+      }
+      return Promise.resolve();
     }
-  }
-  return [
-    ...[...files].map((name) => ({
-      name,
-      isFile: true,
-      isDirectory: false,
-    })),
-    ...[...subdirs].map((name) => ({
-      name,
-      isFile: false,
-      isDirectory: true,
-    })),
-  ];
-}
-
-vi.mock("@tauri-apps/plugin-fs", () => ({
-  mkdir: vi.fn((path: string) => {
-    const parts = path.split("/");
-    for (let i = parts.length; i > 0; i -= 1) {
-      dirs.add(parts.slice(0, i).join("/"));
-    }
-    return Promise.resolve();
+    return Promise.reject(`unknown command ${command}`);
   }),
-  writeTextFile: vi.fn((path: string, content: string) => {
-    if (!dirs.has(dirOf(path))) {
-      return Promise.reject(new Enoent(path));
-    }
-    fileContents.set(path, content);
-    return Promise.resolve();
-  }),
-  readTextFile: vi.fn((path: string) => {
-    const content = fileContents.get(path);
-    return content === undefined
-      ? Promise.reject(new Enoent(path))
-      : Promise.resolve(content);
-  }),
-  readDir: vi.fn((path: string) => Promise.resolve(readDirEntries(path))),
-  remove: vi.fn((path: string) => {
-    fileContents.delete(path);
-    dirs.delete(path);
-    return Promise.resolve();
-  }),
-  stat: vi.fn(() => Promise.resolve({ isFile: true, isDirectory: false })),
 }));
 
 import { createTauriWorkspaceFs } from "@/lib/workspace/tauri-fs";
 
-const ROOT = "/app/data/workspace";
+const ROOT = "\\\\wsl.localhost/Ubuntu/home/user/config/dist/purequery";
+const FORBIDDEN_ROOT = "C:/locked";
 
 beforeEach(() => {
-  dirs.clear();
-  fileContents.clear();
-  // The app data dir itself exists; the `workspace` subfolder does NOT yet.
-  dirs.add("");
-  dirs.add("/app");
-  dirs.add("/app/data");
+  disk.clear();
+  calls.length = 0;
 });
 
 describe("createTauriWorkspaceFs writeWorkspace", () => {
-  // AC-010 - behavior: a fresh root dir is created before the manifest is written
-  it("should create the root dir before writing the manifest into a fresh path", async () => {
+  // behavior: the workspace is written through the app's own Rust commands, never plugin-fs scope
+  it("should write a fresh root through the workspace_apply command", async () => {
     const fs = createTauriWorkspaceFs();
 
     const result = await fs.writeWorkspace(ROOT, {
@@ -104,11 +60,12 @@ describe("createTauriWorkspaceFs writeWorkspace", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(fileContents.get(`${ROOT}/purequery.workspace.json`)).toBe("{}");
-    expect(fileContents.get(`${ROOT}/dir1/folder.json`)).toBe("{}");
+    expect(calls).toContain("workspace_apply");
+    expect(disk.get(`${ROOT}/purequery.workspace.json`)).toBe("{}");
+    expect(disk.get(`${ROOT}/dir1/folder.json`)).toBe("{}");
   });
 
-  // AC-008 - behavior: a second write removes the managed file the new tree dropped
+  // behavior: a second write removes the managed file the new tree dropped
   it("should remove a managed file that the next write no longer contains", async () => {
     const fs = createTauriWorkspaceFs();
 
@@ -117,15 +74,27 @@ describe("createTauriWorkspaceFs writeWorkspace", () => {
       "gone.db.json": '{"id":"g"}',
       "stay.db.json": '{"id":"s"}',
     });
-    expect(fileContents.get(`${ROOT}/gone.db.json`)).toBe('{"id":"g"}');
-
     await fs.writeWorkspace(ROOT, {
       "purequery.workspace.json": "{}",
       "stay.db.json": '{"id":"s"}',
     });
 
-    expect(fileContents.has(`${ROOT}/gone.db.json`)).toBe(false);
-    expect(fileContents.get(`${ROOT}/stay.db.json`)).toBe('{"id":"s"}');
+    expect(disk.has(`${ROOT}/gone.db.json`)).toBe(false);
+    expect(disk.get(`${ROOT}/stay.db.json`)).toBe('{"id":"s"}');
+  });
+
+  // behavior: an OS write error surfaces as a failed WriteResult, never a throw
+  it("should return the OS error when the write fails", async () => {
+    const fs = createTauriWorkspaceFs();
+
+    const result = await fs.writeWorkspace(FORBIDDEN_ROOT, {
+      "purequery.workspace.json": "{}",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Failed to write workspace: Access is denied. (os error 5)",
+    });
   });
 });
 
@@ -144,7 +113,7 @@ describe("createTauriWorkspaceFs overlapping writes", () => {
     ]);
 
     expect(results.every((result) => result.ok)).toBe(true);
-    const dbFiles = [...fileContents.keys()].filter((path) =>
+    const dbFiles = [...disk.keys()].filter((path) =>
       path.endsWith(".db.json"),
     );
     expect(dbFiles).toEqual([`${ROOT}/qwe.db.json`]);
@@ -152,29 +121,42 @@ describe("createTauriWorkspaceFs overlapping writes", () => {
 });
 
 describe("createTauriWorkspaceFs readWorkspace", () => {
-  // AC-004 - behavior: read recursively collects the managed files (skipping unmanaged ones)
-  it("should collect managed files recursively and skip unmanaged files", async () => {
-    dirs.add(ROOT);
-    dirs.add(`${ROOT}/dir1`);
-    fileContents.set(`${ROOT}/purequery.workspace.json`, '{"schemaVersion":1}');
-    fileContents.set(`${ROOT}/root.db.json`, '{"id":"r"}');
-    fileContents.set(`${ROOT}/dir1/folder.json`, '{"id":"f"}');
-    fileContents.set(`${ROOT}/dir1/nested.db.json`, '{"id":"n"}');
-    fileContents.set(`${ROOT}/notes.txt`, "scratch");
+  // behavior: read returns the files the workspace_read command collected
+  it("should return the files read by the workspace_read command", async () => {
+    disk.set(`${ROOT}/purequery.workspace.json`, '{"schemaVersion":1}');
+    disk.set(`${ROOT}/dir1/folder.json`, '{"id":"f"}');
 
-    const fs = createTauriWorkspaceFs();
-    const read = await fs.readWorkspace(ROOT);
+    const read = await createTauriWorkspaceFs().readWorkspace(ROOT);
 
-    expect(read.ok).toBe(true);
-    if (!read.ok) {
-      throw new Error(read.error);
-    }
-    expect(read.files).toEqual({
-      "purequery.workspace.json": '{"schemaVersion":1}',
-      "root.db.json": '{"id":"r"}',
-      "dir1/folder.json": '{"id":"f"}',
-      "dir1/nested.db.json": '{"id":"n"}',
+    expect(read).toEqual({
+      ok: true,
+      files: {
+        "purequery.workspace.json": '{"schemaVersion":1}',
+        "dir1/folder.json": '{"id":"f"}',
+      },
     });
-    expect(read.files).not.toHaveProperty("notes.txt");
+  });
+
+  // behavior: an OS read error surfaces as a failed ReadResult
+  it("should return the OS error when the read fails", async () => {
+    const read = await createTauriWorkspaceFs().readWorkspace(FORBIDDEN_ROOT);
+
+    expect(read).toEqual({
+      ok: false,
+      error: "Failed to read workspace: Access is denied. (os error 5)",
+    });
+  });
+});
+
+describe("createTauriWorkspaceFs writeEnv", () => {
+  // behavior: the root .env goes through the same command, without touching other files
+  it("should write the root .env through workspace_apply", async () => {
+    disk.set(`${ROOT}/a.db.json`, "{}");
+
+    const result = await createTauriWorkspaceFs().writeEnv(ROOT, "KEY=1\n");
+
+    expect(result.ok).toBe(true);
+    expect(disk.get(`${ROOT}/.env`)).toBe("KEY=1\n");
+    expect(disk.get(`${ROOT}/a.db.json`)).toBe("{}");
   });
 });

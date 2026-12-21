@@ -69,6 +69,14 @@ pub fn format_db_err(command: &str, fields: &str, ms: u128, error: &str) -> Stri
     format!("db: {command} {fields} failed ({ms}ms): {error}")
 }
 
+pub fn format_workspace_ok(verb: &str, path: &str, detail: &str, ms: u128) -> String {
+    format!("workspace: {verb} path={path} {detail} ({ms}ms)")
+}
+
+pub fn format_workspace_err(verb: &str, path: &str, ms: u128, error: &str) -> String {
+    format!("workspace: {verb} failed path={path} ({ms}ms): {error}")
+}
+
 pub fn format_redactions(count: usize) -> String {
     format!("app: log redactions set count={count}")
 }
